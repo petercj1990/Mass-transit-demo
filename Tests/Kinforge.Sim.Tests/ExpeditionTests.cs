@@ -15,7 +15,7 @@ namespace Kinforge.Sim.Tests
             var bruiser = sq.Member(Role.Melee);
             var maw = Scenarios.AddPack(w, new Vec2(40f, 70f), UnitKind.Cratermaw).Members[0];
             float dealt = Combat.Deal(w, maw, bruiser, 100f, DamageType.Thermal, HitFlags.Melee);
-            Assert.Equal(dealt * Balance.WoundFraction / bruiser.MaxHp, bruiser.Wound, 4);
+            Assert.Equal(dealt * Balance.WoundFraction * Balance.DpsWounds / bruiser.MaxHp, bruiser.Wound, 4);
 
             Combat.Heal(w, null, bruiser, 9999f);
             Assert.Equal(bruiser.HealCap, bruiser.Hp, 2);
@@ -30,6 +30,32 @@ namespace Kinforge.Sim.Tests
             Assert.Equal(0f, bruiser.Wound);
             Combat.Heal(w, null, bruiser, 9999f);
             Assert.Equal(bruiser.MaxHp, bruiser.Hp, 2);
+        }
+
+        [Fact]
+        public void The_tank_shrugs_off_wounds_and_the_healer_takes_them_worst()
+        {
+            var w = Scenarios.Blank(1);
+            var sq = Scenarios.AddSquad(w, new Vec2(40f, 40f), 0, CommandType.DefensiveFormation);
+            var maw = Scenarios.AddPack(w, new Vec2(40f, 70f), UnitKind.Cratermaw).Members[0];
+            // The same 60 thermal damage (no armour) to each.
+            float WoundFrom(Role r)
+            {
+                var u = sq.Member(r);
+                float hp = u.MaxHp;
+                Combat.Deal(w, maw, u, 60f, DamageType.Thermal, HitFlags.Melee);
+                return u.Wound * hp; // in hit points of ceiling lost
+            }
+            float tank = WoundFrom(Role.Tank), bruiser = WoundFrom(Role.Melee), ww = WoundFrom(Role.Warwright), mender = WoundFrom(Role.Healer);
+            Assert.Equal(60f * Balance.WoundFraction * Balance.TankWounds, tank, 2);
+            Assert.Equal(60f * Balance.WoundFraction, ww, 2);
+            Assert.Equal(60f * Balance.WoundFraction * Balance.DpsWounds, bruiser, 2);
+            Assert.Equal(60f * Balance.WoundFraction * Balance.HealerWounds, mender, 2);
+            Assert.True(tank < ww && ww < bruiser && bruiser < mender);
+
+            // Being downed: the Mender loses twice the ceiling a downed Warwright would.
+            Combat.Down(w, sq.Member(Role.Siege));
+            Assert.Equal(60f * 0f + Balance.DownWound * Balance.DpsWounds, sq.Member(Role.Siege).Wound, 3);
         }
 
         [Fact]

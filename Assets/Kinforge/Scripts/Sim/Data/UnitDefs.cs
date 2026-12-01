@@ -45,6 +45,11 @@ namespace Kinforge.Sim
         public AttackDef Attack;
         public float ThreatMul = 1f;
         public float Carry;
+        /// <summary>
+        /// How fast this class's hurts turn into lasting wounds (damage and downs): the Shieldbearer is built
+        /// to soak them, damage dealers less so, and the Mender, who keeps everyone else going, wounds worst.
+        /// </summary>
+        public float WoundMul = 1f;
         /// <summary>Kin-power for abilities that channel the kin-core (heals, walls, siege works, Titan Form).</summary>
         public float MaxMana;
         /// <summary>Body for sprinting, dodging and heavy physical moves.</summary>
@@ -81,7 +86,7 @@ namespace Kinforge.Sim
             Add(new UnitDef
             {
                 Kind = UnitKind.Shieldbearer, Name = "Shieldbearer", Role = Role.Tank,
-                MaxHp = 430f, Armor = 40f, Speed = 4.2f, Radius = 0.75f, Mass = 3.5f, ThreatMul = 3f, Carry = 30f, Height = 2.3f, MaxMana = 70f, MaxStamina = 120f,
+                MaxHp = 430f, Armor = 40f, Speed = 4.2f, Radius = 0.75f, Mass = 3.5f, ThreatMul = 3f, Carry = 30f, Height = 2.3f, MaxMana = 70f, MaxStamina = 120f, WoundMul = Balance.TankWounds,
                 Attack = new AttackDef { Name = "Shield Mace", Range = 1.6f, Damage = 14f, Type = DamageType.Kinetic, Cooldown = 1.4f, Windup = 0.35f, StaminaCost = 2f },
                 Kit = new[] { AbilityId.TauntRoar, AbilityId.ShieldBash },
                 Blurb = "Holds enemy attention, body-blocks and protects the Mender.",
@@ -89,7 +94,7 @@ namespace Kinforge.Sim
             Add(new UnitDef
             {
                 Kind = UnitKind.Mender, Name = "Mender", Role = Role.Healer,
-                MaxHp = 220f, Armor = 10f, Speed = 4.5f, Radius = 0.55f, Mass = 1f, Carry = 20f, Height = 2.1f, MaxMana = 170f, MaxStamina = 70f,
+                MaxHp = 220f, Armor = 10f, Speed = 4.5f, Radius = 0.55f, Mass = 1f, Carry = 20f, Height = 2.1f, MaxMana = 170f, MaxStamina = 70f, WoundMul = Balance.HealerWounds,
                 Attack = new AttackDef { Name = "Sear Bolt", Range = 14f, Damage = 8f, Type = DamageType.Thermal, Cooldown = 1.6f, Windup = 0.3f, Projectile = true, ProjectileSpeed = 26f, SpreadDeg = 2.5f },
                 Kit = new[] { AbilityId.MendBeam, AbilityId.Stabilize },
                 Blurb = "Keeps the squad alive, stabilises downed kin.",
@@ -97,7 +102,7 @@ namespace Kinforge.Sim
             Add(new UnitDef
             {
                 Kind = UnitKind.Bruiser, Name = "Bruiser", Role = Role.Melee,
-                MaxHp = 300f, Armor = 20f, Speed = 4.8f, Radius = 0.6f, Mass = 1.6f, Carry = 20f, Height = 2.2f, MaxMana = 50f, MaxStamina = 120f,
+                MaxHp = 300f, Armor = 20f, Speed = 4.8f, Radius = 0.6f, Mass = 1.6f, Carry = 20f, Height = 2.2f, MaxMana = 50f, MaxStamina = 120f, WoundMul = Balance.DpsWounds,
                 Attack = new AttackDef { Name = "Twin Blades", Range = 1.7f, Damage = 22f, Type = DamageType.Kinetic, Cooldown = 1.1f, Windup = 0.28f, StaminaCost = 3f },
                 Kit = new[] { AbilityId.Cleave, AbilityId.GutHook },
                 Blurb = "Close-range damage; finishes what the Warwright traps.",
@@ -105,7 +110,7 @@ namespace Kinforge.Sim
             Add(new UnitDef
             {
                 Kind = UnitKind.Siegewright, Name = "Siegewright", Role = Role.Siege,
-                MaxHp = 230f, Armor = 12f, Speed = 4.3f, Radius = 0.55f, Mass = 1.1f, Carry = 20f, Height = 2.1f, MaxMana = 120f, MaxStamina = 80f,
+                MaxHp = 230f, Armor = 12f, Speed = 4.3f, Radius = 0.55f, Mass = 1.1f, Carry = 20f, Height = 2.1f, MaxMana = 120f, MaxStamina = 80f, WoundMul = Balance.DpsWounds,
                 Attack = new AttackDef { Name = "Long Rifle", Range = 18f, Damage = 20f, Type = DamageType.Kinetic, Cooldown = 1.6f, Windup = 0.25f, Projectile = true, ProjectileSpeed = 42f, SpreadDeg = 2.2f },
                 Kit = new[] { AbilityId.BurstVolley },
                 Blurb = "Ranged damage; builds turrets and siege works.",

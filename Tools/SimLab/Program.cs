@@ -117,9 +117,16 @@ static class Program
     {
         public int Wins, Wipes, Downs, Deaths, Runs;
         public double Time, HpLeft, Taken, Healed;
-        public void Add(Result r) { Runs += r.Runs; Wins += r.Wins; Wipes += r.Wipes; Downs += r.Downs; Deaths += r.Deaths; Time += r.Time; HpLeft += r.HpLeft; Taken += r.Taken; Healed += r.Healed; }
+        /// <summary>Wounds (share of max health) each class carries out of the fight: T H M S W.</summary>
+        public readonly double[] Wounds = new double[5];
+        public void Add(Result r)
+        {
+            Runs += r.Runs; Wins += r.Wins; Wipes += r.Wipes; Downs += r.Downs; Deaths += r.Deaths; Time += r.Time; HpLeft += r.HpLeft; Taken += r.Taken; Healed += r.Healed;
+            for (int i = 0; i < 5; i++) Wounds[i] += r.Wounds[i];
+        }
         public override string ToString() =>
-            $"win {100.0 * Wins / Runs,4:0}%  wipe {100.0 * Wipes / Runs,3:0}%  downs {1.0 * Downs / Runs,4:0.0}  deaths {1.0 * Deaths / Runs,4:0.0}  time {Time / Runs,4:0}s  taken {Taken / Runs,4:P0}  healed {Healed / Runs,4:P0}";
+            $"win {100.0 * Wins / Runs,4:0}%  wipe {100.0 * Wipes / Runs,3:0}%  downs {1.0 * Downs / Runs,4:0.0}  deaths {1.0 * Deaths / Runs,4:0.0}  time {Time / Runs,4:0}s  taken {Taken / Runs,4:P0}  healed {Healed / Runs,4:P0}" +
+            $"  wounds T{Wounds[0] / Runs:P0} H{Wounds[1] / Runs:P0} M{Wounds[2] / Runs:P0} S{Wounds[3] / Runs:P0} W{Wounds[4] / Runs:P0}";
     }
 
     static Result RunFight(int seed, CommandType stance, int tier, UnitKind[] enemies, int gear = 1, bool verbose = false)
@@ -159,6 +166,7 @@ static class Program
             if (m.Life == LifeState.Dead) res.Deaths++;
             if (m.Injured || m.Life != LifeState.Active) res.Downs++;
             res.HpLeft += m.Life == LifeState.Active ? m.HpFraction / 5.0 : 0;
+            res.Wounds[PlayerUnits.RoleIndex(m.Role)] += m.Wound;
         }
         if (verbose && r != null)
         {

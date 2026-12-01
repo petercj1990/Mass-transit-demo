@@ -83,7 +83,7 @@ namespace Kinforge.Sim
 
             tu.Hp -= dmg;
             tu.LastHurtTime = w.Time;
-            if (tu.IsPlayer) AddWound(tu, dmg * Balance.WoundFraction / Math.Max(1f, tu.MaxHp));
+            if (tu.IsPlayer) AddWound(tu, dmg * Balance.WoundFraction * tu.Def.WoundMul / Math.Max(1f, tu.MaxHp));
             if (owner?.Fight != null && owner.IsPlayer) owner.Fight.DamageDealt += dmg;
             if (tu.Fight != null) tu.Fight.DamageTaken += dmg;
 
@@ -329,7 +329,7 @@ namespace Kinforge.Sim
         {
             u.Life = LifeState.Downed;
             u.Hp = 0f;
-            AddWound(u, Balance.DownWound);
+            AddWound(u, Balance.DownWound * u.Def.WoundMul);
             u.DownedAt = w.Time;
             ResetForIncapacitated(w, u);
             if (u.Fight != null) u.Fight.Downs++;

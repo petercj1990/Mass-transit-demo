@@ -105,6 +105,11 @@ namespace Kinforge.Sim
         public const float WoundFraction = 0.1f;        // share of damage taken that becomes lasting wounds
         public const float MaxWound = 0.75f;            // wounds never take more than this share of max health
         public const float DownWound = 0.15f;           // extra wounds for being downed
+        // Wounds by class (times the two above): the tank soaks them, damage dealers wound a little faster,
+        // and the Mender worst of all, so keeping the healer out of harm's way is its own decision.
+        public const float TankWounds = 0.5f;
+        public const float DpsWounds = 1.25f;           // Bruiser and Siegewright (the Warwright stays at 1)
+        public const float HealerWounds = 1.75f;
         public const float WoundHealGarrison = 0.08f;   // wound fraction healed per second while garrisoned
         public const float WoundHealAtBase = 0.03f;     // ...while resting or idle inside the base
 

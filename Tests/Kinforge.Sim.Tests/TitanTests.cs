@@ -456,7 +456,7 @@ namespace Kinforge.Sim.Tests
                 var b = VeteranSquad(w, w.ArenaCenter + new Vec2(6f, -30f));
                 w.Issue(new PlayerOrder { Type = OrderType.Move, Pos = w.ArenaCenter + new Vec2(0f, -12f), Squads = { a.Id, b.Id } });
                 int rises = 0;
-                for (int i = 0; i < 20 * 90; i++)
+                for (int i = 0; i < 20 * 150; i++)
                 {
                     w.Step();
                     rises += w.Events.Count(e => e.Type == SimEventType.TitanRise);

@@ -253,6 +253,10 @@ namespace Kinforge.Game
             string wound = u.Wound > 0.005f ? $"   <color=#d05050>wounds {u.Wound:P0}</color> (heal at home)" : "";
             GUI.Label(new Rect(x, y, cw, 16), $"<color=#7fa8ff>mana {u.Mana:0}/{u.MaxMana:0}</color>   <color=#f0cc55>stamina {u.Stamina:0}/{u.MaxStamina:0}</color>{wound}", _tiny);
             y += 14;
+            float wm = u.Def.WoundMul;
+            string rate = wm < 0.95f ? "shrugs wounds off" : wm > 1.5f ? "wounds worst of all: keep it out of reach" : wm > 1.05f ? "wounds a little faster" : "wounds at the normal rate";
+            GUI.Label(new Rect(x, y, cw, 16), $"<color=#d08080>wound rate x{wm:0.##}</color> <size=10>({rate})</size>", _tiny);
+            y += 14;
             if (u.TitanTime > 0f)
             {
                 GUI.Label(new Rect(x, y, cw, 16), $"<color=#{Hex(Palette.KinMark)}>Titan Form</color>: +35% health, +{Balance.TitanArmor:0} armour, x{Balance.TitanThreatMul:0.#} threat, slower", _tiny);
@@ -537,7 +541,8 @@ namespace Kinforge.Game
                 "Paths that feed each other form <b>bonds</b> for the whole band.\n\n" +
                 "<b>Gear</b>  Head, chest, legs, weapon and a tool. Any class can carry a tool: a hammer builds turrets, a shovel raises ramparts, a field kit gets downed kin up. " +
                 "Path gear only helps a Vhorn on that path.\n\n" +
-                "<b>Push your luck</b>  Every hit leaves a wound (dark red end of the health bar) that only rest at home heals; shields and wards soak hits before they wound.\n\n" +
+                "<b>Push your luck</b>  Every hit leaves a wound (dark red end of the health bar) that only rest at home heals; shields and wards soak hits before they wound. " +
+                "The Shieldbearer shrugs wounds off (x0.5), the Bruiser and Siegewright wound faster (x1.25) and the Mender worst of all (x1.75): tank well and keep the healer out of reach.\n\n" +
                 "<b>Playtest keys</b>  F7 drill (level 6, default paths, Titan Form), F9 speed, F10 skip a Rustmaw phase, F11 reveal map.";
             GUI.Label(new Rect(r.x + 14, r.y + 40, r.width - 28, r.height - 80), body, _wrapSmall);
             if (GUI.Button(new Rect(r.x + r.width / 2 - 90, r.yMax - 36, 180, 26), "Start  (F1 toggles this)", _buttonOn)) _showHelp = false;

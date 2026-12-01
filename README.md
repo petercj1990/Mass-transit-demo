@@ -63,7 +63,9 @@ pauses (the F9 speed-up exists only for testing).
    stamina and power, and open new abilities to train (level 2: the class's third ability; 3: first path ability;
    6: second path ability).
 4. **Push your luck.** Every hit leaves a wound (the dark red end of the health bar) that only rest at home heals.
-   Shields and wards soak hits before they can wound.
+   Shields and wards soak hits before they can wound. Classes wound at different rates: the Shieldbearer shrugs them
+   off (x0.5), the Warwright takes the normal rate, the Bruiser and Siegewright a little more (x1.25) and the Mender
+   the most (x1.75). Tanking well and keeping the healer out of reach is what keeps an expedition going.
 5. **Come home** (H, or J to garrison). The pack empties into the **stash**, essence is banked, and wounds close. While
    garrisoned, the **War Hall** trains abilities (essence + a few seconds each) and the Smelter and Salvage Bench run.
 6. **Build the kin-band.** In the kin-band window (I):
@@ -125,7 +127,7 @@ Each class starts with its core abilities, learns a third at level 2, and at lev
 | Mana and stamina | Spells, walls, siege works, wards and Titan Form cost mana; heavy blows, shield work and dodges cost stamina. Exhaustion below 12% stamina. Absorbing essence tops both up |
 | AI resource management | Abilities the Vhorn can't afford wait. From Doctrine tier 2 each unit keeps a learned reserve (Instinct) and scores spending below it as a cost |
 | Utility AI | Per-role scoring of every option 4x per second, shaped by the strategy, gated by Doctrine tier and tuned by Instinct. Every path and tool ability has its own scoring (a test checks the AI uses each one in real fights). The inspector shows the live top 5 scores |
-| Wounds (push your luck) | 10% of damage taken becomes wounds, being downed adds 15%, up to 75% of max health. Heals stop at the ceiling; shields and wards soak damage before it wounds. Wounds close only at home |
+| Wounds (push your luck) | 10% of damage taken becomes wounds, being downed adds 15%, up to 75% of max health, scaled by class: Shieldbearer x0.5, Warwright x1, Bruiser and Siegewright x1.25, Mender x1.75. Heals stop at the ceiling; shields and wards soak damage before it wounds. Wounds close only at home |
 | Titan Form | Now the Juggernaut's rank II ability: the tank grows 1.6x wide, 1.7x tall for 15 s, a living wall that stops Rustmaw's charge when braced and shelters kin from fire waves |
 | Doctrine and Instinct | Unchanged: per-strategy mastery (behaviour gets smarter with tiers) and bounded learning of a few numbers per strategy and enemy family |
 | Economy | Ferrite, crater stone, grass fibre, hide, ark salvage, plus essence. Smelter, Salvage Bench (bulk ferrite gear, tools, Sigil) and War Hall need a garrison |
@@ -172,24 +174,29 @@ Form on; "passive" holds Defensive Formation, "phases" is a scripted commander t
 
 | Build | Level 6: passive / phases | Level 8: passive / phases |
 | --- | --- | --- |
-| Pack-clearing: Juggernaut, Lifebinder, Reaver, Barrage, Sapper | 65% / 65% | 75% / 72% |
-| Control: Juggernaut, Warden, Breaker, Barrage, Sapper | 63% / 73% | 78% / 70% |
-| Built for the boss: Bulwark, Lifebinder, Reaver, Blight, Artificer | 92% / 87% | 98% / 92% |
+| Pack-clearing: Juggernaut, Lifebinder, Reaver, Barrage, Sapper | 43% / 53% | 63% / 70% |
+| Control: Juggernaut, Warden, Breaker, Barrage, Sapper | 45% / 48% | 55% / 68% |
+| Built for the boss: Bulwark, Lifebinder, Reaver, Blight, Artificer | 87% / 75% | 93% / 98% |
 
-- **Gear is the gate:** without ferrite gear the boss build wins 5-7%.
+- **Gear is the gate:** without ferrite gear the boss build wins 0-5%.
+- **Protect the healer:** Rustmaw's hounds and fire waves go for the Mender, who wounds fastest. Builds that shield
+  the band (Bulwark, Warden) keep its heal ceiling up; builds that don't lose it mid-fight.
 - **Composition matters:** area and crowd-control paths clear camps; shields, acid and constructs break the armoured
   boss. Respeccing before the raid is a real option.
 
 **Camps:**
 - A level 5 band clears tier 1 camps easily.
-- Tier 3 camps (+60% health and damage) cost it 23-71% of its health on the hard packs, so wounds pile up.
+- Tier 3 camps (+60% health and damage) cost it 27-74% of its health on the hard packs, so wounds pile up.
+- On the hardest tier 3 pack (2 Rockbacks and a Cratermaw), a band without shields carries the Mender out at 20%
+  wounds, the Bruiser at 13% and the Shieldbearer at 5%. Shield builds keep the Mender at 2-5%.
 - Shield-heavy builds (Bulwark, Warden) take far less, so they can push deeper between trips home.
 
 **Campaign bot.** A scripted player plays the whole loop on real worlds:
 - It picks through spoils: gear a member would wear, otherwise hide while short, otherwise essence for training.
 - It wears upgrades, trains the default paths, crafts ferrite gear and the Sigil.
 - It raids once every path is trained to rank II.
-- Results across nine seeds (1337, 7, 42, 99, 5, 3, 11, 1, 2): all nine win on the first raid, at 30:54-41:10.
+- Results across nine seeds (1337, 7, 42, 99, 5, 3, 11, 1, 2): all nine win, six on the first raid (31:22-42:19)
+  and three on the second (43:53-48:31).
 - Typical milestones:
   - Level 3 at 2-6 minutes, level 6 at 9-16.
   - Titan Form trained at 15-31 minutes, every path complete at 24-32.
