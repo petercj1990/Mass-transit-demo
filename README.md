@@ -1,10 +1,11 @@
 # KINFORGE: Unity MVP (The Craters slice)
 
 A playable first slice of the KINFORGE design doc. You are the raid leader of one kin-band of five Vhorn, seen from a
-third-person camera that rides with the party, like leading a WoW group through a dungeon. You steer where they go and
-stand, and pick the strategy they fight under. They choose targets and abilities and spend their own mana and stamina,
-and they learn. The slice covers the Craters biome and the Rustmaw raid boss. Everything is generated from code (terrain,
-models, effects, UI), so there are no art assets to import.
+third-person camera that rides with the party, like leading a WoW group through a dungeon. You steer where they go,
+pick the strategy they fight under, and decide what to do with everything you kill: loot its gear, scrap it for
+materials, or take its essence to train new abilities at home. The Vhorn level up in the field, follow one of two
+paths per class, and wear five pieces of gear. The slice covers the Craters biome and the Rustmaw raid boss.
+Everything is generated from code (terrain, models, effects, UI), so there are no art assets to import.
 
 ## Open it
 
@@ -37,167 +38,175 @@ The world uses a fixed seed (1337) so feedback is comparable. The help screen (F
 | Zoom / swing behind the party | Mouse wheel / Space | Triggers / right stick click |
 | Strategy | Hotbar 1-0: 1 Charge, 2 Defend, 3 Hold, 4 Kite, 5 Focus Fire, 6 Spread Out, 7 Stack, 8 Fall Back, 9 Rest, 0 Fortify (the old letter keys still work too) | LB/RB cycle; B Fall Back, left stick click Rest |
 | Act on things | Right-click ground to march, an enemy to focus it, a resource to gather, a kin-core cache to recover, the base to go home | A: recover / gather / garrison at whatever is next to the banner; X: focus the enemy ahead |
+| Spoils (after a fight) | Click Loot, Scrap or Essence on each body in the spoils panel ("all essence" / "all scrap" take everything) | D-pad up/down picks a body; A loot, X scrap, Y essence |
 | Orders | H go home and deposit, J garrison, K stop | Y go home |
+| Kin-band window | I gear, F2 workshops (also War Hall tab); click a building to open it | View toggles it |
 | Map | Minimap top-right (right-click to march there); M opens the full map of explored ground | |
-| Panels | Tab inspects the next Vhorn, F1 help, F2 clan base, F3 battle reports, Esc closes; click a unit to inspect it or a building for the base | D-pad left/right inspect, up/down zoom; View = base, Menu = help |
-| Playtest helpers | F7 drill the kin-band to Doctrine tier 3 (unlocks Titan Form at once), F9 game speed x1/x2/x4, F10 skip Rustmaw to its next phase, F11 reveal map | |
+| Panels | Tab inspects the next Vhorn, F1 help, F3 battle reports, Esc closes; click a unit to inspect it | D-pad left/right inspect, up/down zoom; Menu = help |
+| Playtest helpers | F7 drill: Doctrine tier 3, level 6, every Vhorn's default path trained (the Shieldbearer gets Titan Form), F9 game speed x1/x2/x4, F10 skip Rustmaw to its next phase, F11 reveal map | |
 
 Steering moves the party's **banner** (the glowing pole). The kin-band forms up around it out of combat. In combat they
-fight around it, and walking the banner drags the fight with you: pull them out of fire or kite a boss across the room.
-Letting go of the stick stops the banner. You never cast abilities yourself, and the game never pauses (the F9 speed-up
-exists only for testing).
+fight around it, and walking the banner drags the fight with you. You never cast abilities yourself, and the game never
+pauses (the F9 speed-up exists only for testing).
 
-## The HUD
+## The loop (about 30-45 minutes)
 
-- **Party frames (left):** one bar each for health, mana (blue) and stamina (gold, orange when exhausted).
-  - The dark red end of a health bar is **wounds**: health no heal can restore until the kin-band rests at home. The
-    number reads `health / heal ceiling`.
-  - Tags show downed, injured, carrying a kin-core and similar states.
-- **Hotbar (bottom):** the ten strategies, plus Go home, Garrison and Stop. Hover a button for what it does, what it is
-  strong against and what it risks.
-- **Minimap (top-right):** centred on the banner, north up. It only shows ground the kin-band has explored, and enemies
-  only while in sight. Unexplored ground is black in the world too.
+1. **Venture out and fight.** Walk Ember Kin to the nearby Cratermaw dens. Camps further from home are tougher (+30%
+   health and damage per tier) and pay better.
+2. **Pick through the spoils.** When a fight ends, a panel lists every body within 30 m. For each one, take **one**:
+   - **Loot:** the gear it dropped (shown up front, with which class it fits and whether it's an upgrade). It goes into
+     the **pack** (8 items).
+   - **Scrap:** materials (hide, stone, scrap, ferrite) for crafting. They ride in the packs and slow a loaded band.
+   - **Essence:** the currency for training. It also restores 12% mana and stamina to everyone right away.
+   Bodies rot if you walk away. The pack and any carried essence are lost if the kin-band is wiped before it gets home.
+3. **Level up in the field.** Every kill is XP for everyone who sees the fight through. Levels add health, mana,
+   stamina and power, and open new abilities to train (level 2: the class's third ability; 3: first path ability;
+   6: second path ability).
+4. **Push your luck.** Every hit leaves a wound (the dark red end of the health bar) that only rest at home heals.
+   Shields and wards soak hits before they can wound.
+5. **Come home** (H, or J to garrison). The pack empties into the **stash**, essence is banked, and wounds close. While
+   garrisoned, the **War Hall** trains abilities (essence + a few seconds each) and the Smelter and Salvage Bench run.
+6. **Build the kin-band.** In the kin-band window (I):
+   - **Gear tab:** five slots per Vhorn (head, chest, legs, weapon, tool). Wear upgrades from the pack anywhere out of
+     combat, and from the stash at home. Salvage what nobody needs.
+   - **War Hall tab:** train abilities. A Vhorn's first path ability commits it to that path (unlearning costs 15 essence).
+   - **Workshops tab:** ferrite weapons and armour for the whole band (any slot still below ferrite; better loot stays
+     on), scrap tools, and the Breach Sigil.
+7. **Rustmaw.** Craft the Sigil, go in rested, in ferrite gear, around level 6-8, ideally built for a single armoured
+   target. Without ferrite gear a kin-band almost never wins.
 
-## What to try (the loop, about 30-45 minutes)
+## Classes, paths and bonds
 
-1. **Venture out.** Walk Ember Kin out to the nearby Cratermaw dens and fight them. Watch the party frames: the
-   Shieldbearer's stamina drains on Taunt Roar and Shield Bash, the Mender's mana on every heal, and everyone's heal
-   ceiling creeps down as wounds pile up.
-2. **Gather.** Ferrite chunks lie in crater beds and hide comes from kills. The squad hauls loads and slows when heavy.
-3. **Push your luck.** Every fight leaves wounds. Rest (9) refills mana and stamina in the field, but only home closes
-   wounds. Go one more camp deeper for the ferrite, or head home now? A kin-band that pushes too far fights its next
-   battle at half health.
-4. **Come home** (H, or J to garrison). Garrisoned, wounds close in seconds, the haul is deposited and Doctrine is
-   banked. A garrison also works the Smelter (ferrite into alloy) and the Salvage Bench (ferrite arms and plate).
-5. **Get stronger.** Open the base (F2):
-   - **Upgrade the War Hall.** Each level drills the kin-band: +12% health and +25% mana and stamina.
-   - Craft ferrite arms and plate.
-   - Craft the Breach Sigil to open Breach Hold (the big walled crater in the north).
-6. **Titan Form.** Around minutes 18-25 the Shieldbearer reaches Doctrine tier 3 and unlocks it (an alert and a flex
-   tell you). It costs 50 mana: in hard fights it grows to titan size for 15 s. To try it straight away, press F7.
-7. **Rustmaw.** Go in rested, in full ferrite gear. A kin-band without ferrite gear does not win.
-   - Phase 1: Spread Out against its line charges, and steer clear of the lane. Warwright ramparts in its path make
-     it crash and stagger, and a braced Titan stops it dead. Charge its vents while they are exposed.
-   - Phase 2: right-click the Scrap Menders and Focus Fire them.
-   - Phase 3: Stack behind a rampart or the Titan for each fire wave, then Charge between waves.
+Each class starts with its core abilities, learns a third at level 2, and at level 3 picks one of two paths:
 
-If the whole kin-band falls, the clan carries their kin-cores home and the Kin Cradle regrows them with Doctrine,
-Instinct and gear intact. Anything unbanked is lost, and regrowth is twice as slow if the stockpile can't pay.
+| Class | Starts with | Level 2 | Path | Rank I (level 3) | Rank II (level 6, War Hall 2) | Passive |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shieldbearer | Taunt Roar, Shield Bash | Shockwave Slam | **Bulwark** (shields) | Bulwark Barrier: shield itself for 18% health | Aegis Link: shield the 2 most threatened kin | shields 20% stronger |
+| | | | **Juggernaut** (mitigation, health) | Iron Hide: -40% damage for 6 s | **Titan Form** | +10% health, +10 armour |
+| Mender | Mend Beam, Stabilize | Regen Field | **Lifebinder** (big heals) | Surge: big instant heal | Sanctuary Pulse: heal everyone nearby | direct heals 15% stronger |
+| | | | **Warden** (prevention) | Ward: soak 80 damage on an ally | Renewal: heal 3 allies over time | wards and heals over time 20% stronger |
+| Bruiser | Cleave, Gut Hook | Corrode Edge | **Reaver** (combo, burst) | Eviscerate: spend 3-5 combo points for a big hit | Blade Flurry: 40% faster attacks, double combo | builds combo points; finishers 15% stronger |
+| | | | **Breaker** (crowd control) | Skull Crack: 2 s stun | Hamstring Sweep: root then slow a whole cone | stuns, roots and slows 25% longer |
+| Siegewright | Burst Volley (+ hammer) | Mortar Pit | **Blight** (damage over time) | Corrosive Round: acid for 8 s | Contagion: acid cloud | damage over time 25% stronger |
+| | | | **Barrage** (area) | Scatter Shot: a cone of shot | Frag Grenade: blast with knockback | area abilities 15% stronger |
+| Warwright | Spike Field (+ shovel) | Snare Cage | **Sapper** (traps, earthworks) | Tremor Charge: area root | Earthen Bastion: a long, thick wall | ramparts and spikes 40% tougher and longer |
+| | | | **Artificer** (constructs) | Overcharge: works fire 50% faster, repaired | Arc Pylon: chaining lightning tower | constructs 40% stronger and tougher |
+
+**Bonds:** two paths that feed each other give the whole kin-band a bonus. The Gear tab shows which are active.
+
+| Bond | Paths | Bonus |
+| --- | --- | --- |
+| Anvil and Hammer | Juggernaut + Breaker | +20% damage to stunned or rooted enemies |
+| Shieldwall | Bulwark + Warden | all shields and wards 30% stronger |
+| Open Wounds | Reaver + Blight | +15% damage to enemies that are bleeding, burning or corroding |
+| Killing Field | Barrage + Sapper | area damage +25% against slowed or rooted enemies |
+| Mended Steel | Lifebinder + Juggernaut | healing on the Shieldbearer +25% |
+| Siege Line | Artificer + Barrage | turrets, mortars and pylons deal +25% damage |
+
+**Gear:**
+- Every piece is scrap (tier 1), ferrite (tier 2) or rustforged (tier 3, from Rustmaw and the deepest camps).
+- A full ferrite kit matches the old ferrite arms and plate: +30% health and +15 armour from the three armour pieces,
+  and +35% damage / +25% healing from the weapon.
+- Looted armour and weapons are for one class and usually carry a **path affix** (+10/18/28% to that path's passive).
+  The affix only works for a Vhorn on that path. So a plain ferrite helm versus a scrap Bulwark helm is a real choice.
+- **Tools fit anyone:** a hammer builds Bolt Turrets, a shovel raises ramparts, a field kit gets downed kin back up.
+  The Siegewright starts with a hammer and the Warwright with a shovel. Hand a shovel to the Shieldbearer and it walls
+  off flanks too. A better tool tier makes its work stronger.
 
 ## What's in, mapped to the design doc
 
 | Design doc | In this MVP |
 | --- | --- |
-| Command, don't click | You lead one kin-band directly (steer, march, gather, haul, garrison, recover, stop) and set 10 of the 12 combat strategies (all but Ambush and Lay Siege). Each strategy has its Warwright and Siegewright behaviour from the doc's table |
-| Squads and roles | Shieldbearer, Mender, Bruiser, Siegewright, Warwright, each with 3 abilities from the doc's kit table (the 3rd unlocks at Doctrine tier 2). The Shieldbearer's 4th, Titan Form, unlocks at tier 3 |
-| Mana and stamina | Every Vhorn has both, sized to its role. Spells, walls, siege works and Titan Form cost mana; the Mend Beam drains it while channelled. Heavy blows, shield work and dodges cost stamina, and melee swings cost a little. Below 12% stamina a Vhorn is exhausted: 20% slower, 30% slower attacks, weaker dodges. Regen is slow in combat, faster out of it, fast at rest and fastest garrisoned |
-| AI resource management | Abilities the Vhorn can't afford wait. From Doctrine tier 2 each unit keeps a reserve (an Instinct parameter it learns per strategy and enemy family) and scores spending below it as a cost. Tier 0-1 Vhorn spend everything |
-| Wounds (push your luck) | 10% of damage taken becomes wounds, and being downed adds 15%, up to 75% of max health. Heals stop at the heal ceiling. Wounds close only at home: fast while garrisoned, slowly inside the base |
-| Titan Form (tank war-form) | The tank grows 1.6x wider and 1.7x taller for 15 s (55 s cooldown): +35% health (fraction kept), +20 armour, 1.5x threat, 20% slower, hard to knock back or stun. A living wall: it slows enemies at its shield, catches shots aimed past it, blocks pounces onto the back line, stops Rustmaw's charge when braced (2 s stagger, 4 s with a rampart right behind it) and shelters up to 3 kin from each fire wave (-70%). It ends with the fight, on a march, when downed, or if wedged in a narrow gap |
-| Utility AI | Per-role scoring of every option on each think (4x per second), shaped by the strategy, gated by Doctrine tier and tuned by Instinct. The inspector shows the live top 5 scores ("AI thinking") |
-| Doctrine | 5-tier mastery track per strategy per unit. XP comes from time under a strategy, kills, hard fights, wins, and using a strategy where it suits the enemy. Tiers change behaviour: for example, Defensive Formation tier 3 tanks intercept chargers on the healer, and Focus Fire tier 3 targets healers first |
-| Instinct | Real learning: a few numbers per unit per (strategy, enemy family), including how much mana and stamina to hold back. A bounded (1+1) evolution strategy tunes them between fights, and the bounds widen with Doctrine tier. Lock and reset buttons; plain-language notes in battle reports |
-| Threat | WoW-style threat tables, 3x tank threat, Taunt Roar, healing threat on every engaged enemy; DPS can pull aggro |
-| Physical combat | Projectiles travel, miss, and are blocked by walls, rocks and the first hostile body in the way. Tanks body-block; melee has swing arcs. Line of sight; high-ground bonus; Warwright walls block both sides |
-| Damage types | Kinetic, Thermal (burn), Cryo (slow, freeze), Arc (chains), Corrosive (strips armour), Psionic (defined, unused). The bestiary discovers resistances on hit |
-| Injury, death, resurrection | Downed > Injured (-20% health and speed) > Killed. Stabilize; Rest clears injuries; squadmates carry kin-cores. The Kin Cradle regrows units with Doctrine and Instinct intact. Unbanked XP is lost on death |
-| Economy | Ferrite, crater stone, grass fibre, hide, ark salvage. Carry limits slow loaded squads. The Smelter and Salvage Bench need a garrison. War Hall levels drill the kin-band stronger |
-| The Craters | Seeded terrain with craters, ferrite in crater beds and ark wreckage. Meteor strikes come with tells and leave fresh ferrite. Enemies: Cratermaw packs (pounce), Rockback crawlers (kinetic-resistant, tail slam), feral drones, Scrap Menders. Camps respawn, and war parties hunt the kin-band in the field |
-| Rustmaw | The doc's worked example, tuned for one kin-band: The Charge, Scrap Brood and Overheat, with weak-point vents, rampart crashes, mender welding, cover-blocked fire waves, a soft enrage and a raid reset |
-| Fog of war | Only explored ground is drawn, on the minimap, the map and in the world. Enemies show only in sight |
+| Command, don't click | You lead one kin-band directly (steer, march, gather, haul, garrison, recover, stop) and set 10 of the 12 combat strategies (all but Ambush and Lay Siege) |
+| Roguelike spoils | Every kill leaves remains: loot the gear, scrap for materials, or absorb essence. Loot tier and drop chance rise with camp tier; essence, scrap and XP too |
+| Levels and training | Field levels 1-10 from kills (+3% health, +5% mana and stamina, +2% damage and healing per level). New abilities are trained at the War Hall with essence, only while garrisoned |
+| Classes and paths | 5 classes x 2 paths, 2 path abilities each, path passives, gear affixes, respec at the War Hall, 6 bonds between paths |
+| Gear | Head, chest, legs, weapon and a tool per Vhorn; pack (8) in the field, unlimited stash at home; salvage for materials |
+| Mana and stamina | Spells, walls, siege works, wards and Titan Form cost mana; heavy blows, shield work and dodges cost stamina. Exhaustion below 12% stamina. Absorbing essence tops both up |
+| AI resource management | Abilities the Vhorn can't afford wait. From Doctrine tier 2 each unit keeps a learned reserve (Instinct) and scores spending below it as a cost |
+| Utility AI | Per-role scoring of every option 4x per second, shaped by the strategy, gated by Doctrine tier and tuned by Instinct. Every path and tool ability has its own scoring (a test checks the AI uses each one in real fights). The inspector shows the live top 5 scores |
+| Wounds (push your luck) | 10% of damage taken becomes wounds, being downed adds 15%, up to 75% of max health. Heals stop at the ceiling; shields and wards soak damage before it wounds. Wounds close only at home |
+| Titan Form | Now the Juggernaut's rank II ability: the tank grows 1.6x wide, 1.7x tall for 15 s, a living wall that stops Rustmaw's charge when braced and shelters kin from fire waves |
+| Doctrine and Instinct | Unchanged: per-strategy mastery (behaviour gets smarter with tiers) and bounded learning of a few numbers per strategy and enemy family |
+| Economy | Ferrite, crater stone, grass fibre, hide, ark salvage, plus essence. Smelter, Salvage Bench (bulk ferrite gear, tools, Sigil) and War Hall need a garrison |
+| The Craters | Seeded terrain, ferrite in crater beds, meteor strikes, Cratermaws, Rockbacks, drones, Scrap Menders. Deeper camps are tougher (+30% health and damage per tier) and drop better loot |
+| Rustmaw | The doc's worked example (The Charge, Scrap Brood, Overheat), retuned for a built kin-band; drops guaranteed rustforged gear and a hoard of essence |
 
 **Not in this slice (next milestones):**
 - Supply: roads, energy, conduits, convoys and outposts.
 - Camps and outposts to rest at further from home (the design's answer to "resting further away from base").
 - Biomes and enemy cities: Fissures, Growth and Citadel; enemy cities.
-- Crafting progression: Forge, Core Lathe, ability cores, specializations, boss relics and commander powers.
+- Crafting progression: Forge, Core Lathe, ability cores, boss relics and commander powers.
 - Squads: Ambush and Lay Siege; squad cohesion; Drill Grounds; more than one kin-band.
 - Co-op multiplayer.
 
 ## Decisions I made (please push back on any of these)
 
-- **Engine: Unity, built-in pipeline, everything procedural.** No imported art and no prefabs; primitives and generated
-  textures in the doc's palette (grey stone, pale green-gold grass, rust ferrite, amber kin-marks).
-- **The simulation is engine-agnostic C#** (`Assets/Kinforge/Scripts/Sim`, no UnityEngine reference).
-  - It runs at a fixed 20 Hz, with Unity only rendering and taking input.
-  - This matches the doc's networking note (host simulates, clients render).
-  - It makes balance testable headlessly, and it is deterministic per seed.
-- **One kin-band.** Recruiting is gone. War Hall upgrades drill the band stronger instead: 3 levels, each +12% health
-  and +25% mana and stamina.
-- **Third-person, not RTS.** The camera orbits the banner at 6-32 m and never pulls out to a map view. Steering moves
-  the banner (and cancels marching or gathering); click-to-march, the minimap and the map remain for long trips.
-- **Strategies on a hotbar** (1-0) rather than letter keys, because WASD now walks the party.
-- **Wounds are the push-your-luck cost.** They come from a share of damage taken plus a chunk per down. Rest in the
-  field restores mana and stamina but not wounds. A kin-band typically loses 5% of the tank's ceiling per easy fight and
-  15-20% per hard one, so after two to five fights out, going home starts to matter.
-- **Only player units have mana and stamina.** Enemies are balanced on cooldowns as before.
-- **A wipe is never a dead end.** With one kin-band nobody can fetch the cores, so the clan carries them home after 6 s,
-  and the Cradle regrows units it can't pay for at half speed.
-- **Rustmaw retuned for one kin-band:** 8,500 health (was 16,000), lighter hits (swipe 60, charge 80, eruption 55, fire
-  wave 90), 2 hounds per wave, soft enrage after 100 s. It needs ferrite gear and Doctrine around tier 3.
-- **Recruits start at Doctrine tier 0.** The 3rd ability slot opens at tier 2 in any strategy.
-- **Death costs unbanked Doctrine XP** (the doc's proposed rule; toggle `Balance.DeathLosesUnbankedDoctrine`).
-- **Friendly fire is off** for direct attacks; meteors hit everyone.
-- **Warwright terrain changes are temporary.**
-  - Ramparts last 25 s and turrets 30 s.
-  - Caps per squad: 2 turrets, 1 mortar, 4 ramparts, 2 spike fields.
-- **Raid gating:** a crafted Breach Sigil opens Breach Hold; the Kin Cradle pauses while the raid is active.
-- **Smart AI is earned.**
-  - Charge-blocking walls happen in defensive postures from tier 2.
-  - Hiding behind walls from fire waves happens under Stack or Fortify, or for tier 4+ veterans in any strategy.
-  - So the commander's calls matter early on.
-- **Titan Form is a timed transform the AI casts, not a toggle.**
-  - It unlocks at Doctrine tier 3 in any strategy and costs 50 mana.
-  - It ends when the fight does or the squad marches, so a giant never paths across the map.
-  - It reads boss tells the way the Warwright's charge walls do: braced postures from tier 3, any strategy from tier 4.
-  - The Warwright's answer stays the strongest:
-    - Only a tank that braces stops a charge; one caught by surprise is trampled.
-    - It steps aside for a rampart further down the lane.
-    - A clash staggers for less time than a rampart crash.
-  - Shelter is partial and capped at 3 kin, so walls remain full cover.
+- **One choice per body, made after the fight.** Gear, scrap or essence: you can't have all three. The item is rolled
+  at the kill and shown up front, so the choice is informed.
+- **Essence is the training currency** (and a small field top-up of mana and stamina). Carried essence is lost on a
+  wipe, like the pack, so deep runs are a real gamble.
+- **Levels are earned in the field, abilities at home.**
+  - The War Hall no longer hands out flat stats; it trains abilities.
+  - Its single upgrade (level 2) unlocks rank II path abilities.
+- **A path is a commitment.** The first path ability locks the Vhorn in. Unlearning costs 15 essence and both path
+  abilities.
+- **Loot is class-specific, tools are universal.** Every drop fits one class (so the question is "is this worth it",
+  not "who gets it"). Tools are the team-composition lever: who carries the hammer, shovel or field kit.
+- **Bulk crafting stays** ("gathering and crafting stay the same"). The Salvage Bench still makes ferrite weapons and
+  armour for the whole band. It just doesn't replace better looted gear.
+- **Deeper camps are tougher and richer.** That keeps levelled bands from steamrolling everything and makes "one camp
+  further out" a real push-your-luck call.
+- **Titan Form moved to the Juggernaut path** (rank II, level 6). A Bulwark tank trades it for shields.
+- **Kept from before:** one kin-band; third-person control; wounds; mana and stamina; Doctrine and Instinct; a wipe is
+  never a dead end (cores come home, the Cradle regrows units it can't pay for at half speed).
 - **The UI is IMGUI** (robust, code-only) and functional rather than pretty.
 
 ## Balance, measured headlessly
 
-Numbers live in `Sim/Data/Balance.cs`, `UnitDefs.cs` and `AbilityDefs.cs`. The headless lab (`Tools/SimLab`) runs
-scripted fights.
+Numbers live in `Sim/Data/Balance.cs`, `UnitDefs.cs`, `AbilityDefs.cs` and `ClassDefs.cs`. The headless lab
+(`Tools/SimLab`) runs scripted fights and a scripted player.
 
-**Rustmaw vs one Doctrine tier 3 kin-band in ferrite gear.** 60 seeds on the flat test arena, Titan Form off then on.
-"Passive" holds Defensive Formation; "reading the phases" is a scripted commander that switches strategies:
+**Rustmaw vs one kin-band in ferrite gear, by build and level** (60 seeds on the flat test arena, Doctrine tier 3, Titan
+Form on; "passive" holds Defensive Formation, "phases" is a scripted commander that switches strategies):
 
-| War Hall level | Passive commander | Commander reading the phases |
+| Build | Level 6: passive / phases | Level 8: passive / phases |
 | --- | --- | --- |
-| 1 | 50% / 60% | 50% / 53% |
-| 2 | 47% / 65% | 57% / 77% |
-| 3 | 80% / 82% | 65% / 72% |
+| Pack-clearing: Juggernaut, Lifebinder, Reaver, Barrage, Sapper | 65% / 65% | 75% / 72% |
+| Control: Juggernaut, Warden, Breaker, Barrage, Sapper | 63% / 73% | 78% / 70% |
+| Built for the boss: Bulwark, Lifebinder, Reaver, Blight, Artificer | 92% / 87% | 98% / 92% |
 
-- **Gear is the gate:** without ferrite arms and plate the same kin-band wins 0-2% at any War Hall level.
-- **Real Breach Holds** (100 generated worlds with terrain and walls, commander reading the phases, Titan Form off then
-  on): 48% / 36% at War Hall 1, and 48% / 67% at War Hall 3.
+- **Gear is the gate:** without ferrite gear the boss build wins 5-7%.
+- **Composition matters:** area and crowd-control paths clear camps; shields, acid and constructs break the armoured
+  boss. Respeccing before the raid is a real option.
+
+**Camps:**
+- A level 5 band clears tier 1 camps easily.
+- Tier 3 camps (+60% health and damage) cost it 23-71% of its health on the hard packs, so wounds pile up.
+- Shield-heavy builds (Bulwark, Warden) take far less, so they can push deeper between trips home.
 
 **Campaign bot.** A scripted player plays the whole loop on real worlds:
-- It gathers and hunts hide, and goes home to close wounds, smelt and craft.
-- It upgrades the War Hall twice, crafts arms, plate and the Sigil, then raids with the phase commander.
-- Results across nine seeds (1337, 7, 42, 99, 5, 3, 11, 1, 2) with Titan Form on and off: all 18 runs end in victory.
-  - 12 of the 18 win on the first raid, at 26:50-31:06.
-  - The other six wipe, regrow and retry, winning by 33:24-73:07.
-
-**Open-world fights** are essentially unchanged by the redesign:
-- A fresh kin-band wins most camp fights.
-- Rockbacks punish Charge, Focus Fire and Stack at low tiers, while Defensive Formation, Hold, Kite, Spread Out and
-  Fortify win.
+- It picks through spoils: gear a member would wear, otherwise hide while short, otherwise essence for training.
+- It wears upgrades, trains the default paths, crafts ferrite gear and the Sigil.
+- It raids once every path is trained to rank II.
+- Results across nine seeds (1337, 7, 42, 99, 5, 3, 11, 1, 2): all nine win on the first raid, at 30:54-41:10.
+- Typical milestones:
+  - Level 3 at 2-6 minutes, level 6 at 9-16.
+  - Titan Form trained at 15-31 minutes, every path complete at 24-32.
+  - Per run: 13-27 bodies looted, 6-13 scrapped, 45-55 absorbed.
 
 ## Project layout
 
 ```
-Assets/Kinforge/Scripts/Sim     engine-agnostic simulation (world gen, AI, combat, learning, economy, boss)
+Assets/Kinforge/Scripts/Sim     engine-agnostic simulation (world gen, AI, combat, learning, economy, spoils, boss)
 Assets/Kinforge/Scripts/Game    Unity layer: bootstrap, third-person camera, input (keyboard, mouse, gamepad), views, effects, HUD
 Assets/Kinforge/Editor          first-open scene setup, gamepad axes + Kinforge menu
 Tests/Kinforge.Sim.Tests        xUnit tests for the sim (dotnet test)
-Tools/SimLab                    balance lab: dotnet run -- fights | smoke 1 20 | learn | campaign 1337
+Tools/SimLab                    balance lab: dotnet run -- fights | builds 20 5 1 | smoke 1 20 | learn | campaign 1337
                                 titan 60 3 -1 2 (one kin-band, Titan Form off vs on) / raid 100 3 -1 2 (real Breach Holds)
-                                env: KF_HALL=1..3 War Hall level, KF_TITAN=0 Titan Form off, KF_DMG=1 damage-taken breakdown
-                                (frames / bossframes dump per-tick positions for top-down debug renders)
+                                env: KF_LEVEL=1..10 and KF_PATHS=Bulwark,Blight,... build the lab kin-band;
+                                KF_CAMP_TIER=1..3 camp tier for fights/builds; KF_TITAN=0 Titan Form off;
+                                KF_DMG=1 damage-taken breakdown; campaign: KF_PATHS bot build, KF_READY_LEVEL raid level
 Tools/UnityCompileCheck         compiles Assets/ against UnityEngine reference assemblies without the editor
 Tools/EditorCompileCheck        same for the editor script
 ```
@@ -207,22 +216,19 @@ Run the checks with the .NET 8 SDK:
 ```bash
 dotnet test Tests/Kinforge.Sim.Tests
 dotnet build Tools/UnityCompileCheck
-dotnet run --project Tools/SimLab -c Release -- titan 60 3 -1 2
+KF_LEVEL=7 dotnet run --project Tools/SimLab -c Release -- titan 60 3 -1 2
 ```
 
 ## Feedback I'd most like
 
-- Does it feel like leading a raid group now?
-  - Is steering the banner with WASD or the stick responsive?
-  - Does the camera sit right, and do you feel in the action?
-- **Push your luck:** do wounds make you think about when to turn back?
-  - Is the pace right? Wounds are currently 10% of damage taken. Should they bite harder or softer?
-- **Mana and stamina:** can you read them on the party frames, and do you see the kin-band managing them? (Watch a
-  veteran Mender hold back versus a green one.)
-- **Strategies:** are the 10 distinct, and are you making calls under pressure?
-- **Learning:** can you see units getting better (Doctrine tiers, kin-mark glow, battle-report notes)?
-- **Rustmaw:** is it readable and fair for one kin-band? Too hard or too easy?
-- **Titan Form:** does the rise read well up close, and does stopping Rustmaw's charge feel epic?
-- **Economy pacing:** how long until the Sigil? Is going home to garrison a good beat or a chore?
-- **Controller:** does it work out of the box, and which buttons feel wrong?
-- **The design doc:** which of its open questions do you want settled differently from my choices above?
+- **Spoils:** is the loot / scrap / essence choice interesting after every fight, or a chore? Should it be per body
+  (now) or per fight?
+- **Levels and training:** does levelling in the field and training at home feel right? Is essence too scarce or too
+  plentiful?
+- **Paths:** do the two paths per class feel different in play? Which ability is boring, too strong or never seen?
+- **Gear and tools:** do path affixes make loot decisions interesting? Did you try a shovel on the tank or a field kit
+  on the Bruiser?
+- **Bonds and composition:** do you plan the band around bonds? Is the "pack build vs boss build" split fun?
+- **Push your luck:** do deeper camps (tougher, richer) and losing the pack on a wipe make you think about when to
+  turn back?
+- **The design doc:** should I write this up in the doc in Claude Docs?

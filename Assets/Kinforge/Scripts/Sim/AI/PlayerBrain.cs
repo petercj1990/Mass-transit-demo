@@ -33,6 +33,7 @@ namespace Kinforge.Sim
                     case Role.Siege: Siegewright(c); break;
                     case Role.Warwright: Warwright(c); break;
                 }
+                ToolChoices(c);
                 // Anyone can fall back to their slot if nothing better comes up.
                 Vec2 slot = c.Slot(u.Role);
                 c.Offer(30f, BrainContext.MoveTo(slot), c.Debug ? "Hold slot" : null);
@@ -106,12 +107,12 @@ namespace Kinforge.Sim
             if (!sq.InCombat || c.Enemies.Count == 0) return;
 
             Vec2 behind = c.Center + (c.EnemyCenter - c.Center).Normalized * 4f;
-            if (u.Role == Role.Warwright && c.Tier >= 1 && c.Ready(AbilityId.RaiseRampart) && !c.OwnWallNear(behind, 3f))
+            if (c.Tier >= 1 && c.Ready(AbilityId.RaiseRampart) && !c.OwnWallNear(behind, 3f))
             {
                 Vec2 along = (c.EnemyCenter - c.Center).Normalized.Right;
                 c.Offer(70f, BrainContext.AbilityAt(AbilityId.RaiseRampart, behind, along), c.Debug ? "Collapse path behind" : null);
             }
-            if (u.Role == Role.Siege && c.Tier >= 1 && c.Ready(AbilityId.BoltTurret))
+            if (c.Tier >= 1 && c.Ready(AbilityId.BoltTurret))
                 c.Offer(66f, BrainContext.AbilityAt(AbilityId.BoltTurret, u.Pos, Vec2.Zero), c.Debug ? "Leave a turret behind" : null);
             if (u.Role == Role.Tank && c.Ready(AbilityId.TauntRoar) && c.EnemiesWithin(u.Pos, 7f) > 0)
                 c.Offer(64f, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.TauntRoar, Point = c.EnemyCenter }, c.Debug ? "Cover the retreat" : null);
@@ -147,7 +148,7 @@ namespace Kinforge.Sim
                 float ang = PlayerUnits.RoleIndex(u.Role) * KMath.TwoPi / 5f;
                 Vec2 spot = w.Nav.NearestWalkable(sq.Anchor + Vec2.FromAngle(ang) * 2.4f, 3);
                 c.Offer(45f, new Intent { Kind = IntentKind.Rest, Point = spot }, c.Debug ? "Rest" : null);
-                if (u.Role == Role.Warwright && c.Tier >= 1 && c.Ready(AbilityId.RaiseRampart) && !c.OwnWallNear(sq.Anchor, 6f))
+                if (c.Tier >= 1 && c.Ready(AbilityId.RaiseRampart) && !c.OwnWallNear(sq.Anchor, 6f))
                 {
                     Vec2 wall = sq.Anchor + sq.Forward * 4f;
                     c.Offer(50f, BrainContext.AbilityAt(AbilityId.RaiseRampart, wall, sq.Forward.Right), c.Debug ? "Low wall round the camp" : null);
@@ -281,7 +282,9 @@ namespace Kinforge.Sim
 
             if (anchored && Vec2.Distance(u.Pos, slot) > 1.2f) c.Offer(36f, BrainContext.MoveTo(slot), c.Debug ? "Front of the line" : null);
 
-            if (u.Abilities.Length > 3) TitanChoices(c);
+            if (u.Slot(AbilityId.TitanForm) != null) TitanChoices(c);
+            BulwarkChoices(c);
+            if (c.Ready(AbilityId.IronHide)) IronHideChoice(c);
         }
 
         // ---- Titan Form ---------------------------------------------------------------------
@@ -641,6 +644,7 @@ namespace Kinforge.Sim
 
             Vec2 stand = MenderStand(c);
             if (Vec2.Distance(u.Pos, stand) > 2f) c.Offer(40f, BrainContext.MoveTo(stand), c.Debug ? "Healer position" : null);
+            MenderPathChoices(c);
         }
 
         private static Vec2 MenderStand(BrainContext c)
@@ -771,6 +775,7 @@ namespace Kinforge.Sim
                 float score = c.Tier <= 2 ? 65f : (armoured ? 74f : 50f);
                 c.Offer(score, BrainContext.AbilityOn(AbilityId.CorrodeEdge, cur), c.Debug ? "Corrode Edge" : null);
             }
+            BruiserPathChoices(c, cur, inReach);
 
             if (c.Tier >= 2 && u.HpFraction < c.P(InstinctParam.Retreat))
             {
@@ -838,13 +843,8 @@ namespace Kinforge.Sim
                 }
             }
 
-            if (c.Ready(AbilityId.BoltTurret))
-            {
-                Vec2 p = TurretSpot(c, cur, slot);
-                int nearby = c.EnemiesWithin(p, 16f);
-                float score = c.Tier <= 1 ? 64f : (nearby > 0 ? 66f : -1f);
-                if (score > 0f) c.Offer(score, BrainContext.AbilityAt(AbilityId.BoltTurret, p, Vec2.Zero), c.Debug ? "Bolt Turret" : null);
-            }
+            OfferTurret(c, cur, slot, 0f);
+            SiegePathChoices(c, cur);
 
             if (c.Ready(AbilityId.MortarPit))
             {
@@ -963,6 +963,7 @@ namespace Kinforge.Sim
             if (c.Ready(AbilityId.RaiseRampart)) Ramparts(c);
             if (c.Ready(AbilityId.SpikeField)) Spikes(c);
             if (c.Ready(AbilityId.SnareCage)) Cage(c);
+            WarwrightPathChoices(c);
 
             if (c.Tier >= 2 && u.HpFraction < c.P(InstinctParam.Retreat))
             {
@@ -978,6 +979,7 @@ namespace Kinforge.Sim
         private static void OfferWall(BrainContext c, Vec2 p, Vec2 along, float score, string why)
         {
             if (c.OwnWallNear(p, 2.5f)) return;
+            if (score < 88f) score -= c.RoutinePenalty;
             p = c.W.Nav.NearestWalkable(p, 3);
             c.Offer(score, BrainContext.AbilityAt(AbilityId.RaiseRampart, p, along), c.Debug ? "Rampart: " + why : null);
         }
@@ -1122,13 +1124,13 @@ namespace Kinforge.Sim
             Vec2 a = c.Anchor;
             Vec2 f = c.Fwd;
             Vec2 r = c.Rt;
-            if (u.Role == Role.Warwright && c.Ready(AbilityId.RaiseRampart))
+            if (c.Ready(AbilityId.RaiseRampart))
             {
                 OfferWall(c, a + f * 4f, r, score + 2f, "fort front");
                 OfferWall(c, a + r * 4f + f * 1.2f, f, score + 1f, "fort side");
                 OfferWall(c, a - r * 4f + f * 1.2f, f, score, "fort side");
             }
-            if (u.Role == Role.Siege && c.Ready(AbilityId.BoltTurret) && c.W.CountStructures(c.Sq, StructureKind.BoltTurret) < Balance.MaxTurretsPerSquad)
+            if (c.Ready(AbilityId.BoltTurret) && c.W.CountStructures(c.Sq, StructureKind.BoltTurret) < Balance.MaxTurretsPerSquad)
             {
                 Vec2 p = a + f * 2f + r * (c.W.CountStructures(c.Sq, StructureKind.BoltTurret) == 0 ? 1.5f : -1.5f);
                 c.Offer(score - 2f, BrainContext.AbilityAt(AbilityId.BoltTurret, c.W.Nav.NearestWalkable(p, 2), Vec2.Zero), c.Debug ? "Fort turret" : null);
@@ -1211,6 +1213,349 @@ namespace Kinforge.Sim
                 }
             }
             if (target != null && best > 0f) c.Offer(best, BrainContext.AbilityOn(AbilityId.SnareCage, target), c.Debug ? "Snare Cage " + target.Def.Name : null);
+        }
+
+        // =====================================================================================
+        // Tools: any class can carry one. The specialists (Warwright with a shovel, Siegewright with a
+        // hammer) use them in their own role logic; anyone else uses them a little more sparingly.
+        // =====================================================================================
+
+        private static void ToolChoices(BrainContext c)
+        {
+            var u = c.U;
+            if (u.Role != Role.Warwright && c.Ready(AbilityId.RaiseRampart))
+            {
+                c.RoutinePenalty = 8f;
+                Ramparts(c);
+                c.RoutinePenalty = 0f;
+            }
+            if (u.Role != Role.Siege && c.Ready(AbilityId.BoltTurret))
+            {
+                var target = c.Focus ?? c.NearestEnemy(u.Pos, out _);
+                OfferTurret(c, target, c.Slot(u.Role), 6f);
+            }
+            if (c.Ready(AbilityId.FieldDressing))
+            {
+                foreach (var a in c.Sq.Members)
+                {
+                    if (a.Life != LifeState.Downed || Vec2.Distance(a.Pos, u.Pos) > 18f) continue;
+                    float s = 78f;
+                    if (c.Tier >= 3)
+                    {
+                        c.NearestEnemy(a.Pos, out float ed);
+                        if (ed < 4f) s = 58f;
+                    }
+                    // The Mender's Stabilize comes first when it's ready.
+                    if (c.Healer != null && c.Healer != u && c.Healer.AbilityReady(AbilityId.Stabilize) && Vec2.Distance(c.Healer.Pos, a.Pos) < 12f) s -= 20f;
+                    c.Offer(s, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.FieldDressing, TargetId = a.Id, Point = a.Pos }, c.Debug ? "Field Dressing " + a.Name : null);
+                }
+            }
+        }
+
+        private static void OfferTurret(BrainContext c, Unit target, Vec2 slot, float penalty)
+        {
+            if (!c.Ready(AbilityId.BoltTurret)) return;
+            Vec2 p = TurretSpot(c, target, slot);
+            int nearby = c.EnemiesWithin(p, 16f);
+            float score = c.Tier <= 1 ? 64f : (nearby > 0 ? 66f : -1f);
+            if (score > 0f) c.Offer(score - penalty, BrainContext.AbilityAt(AbilityId.BoltTurret, p, Vec2.Zero), c.Debug ? "Bolt Turret" : null);
+        }
+
+        // =====================================================================================
+        // Path abilities
+        // =====================================================================================
+
+        /// <summary>Enemies close by that are attacking this unit.</summary>
+        private static int Attackers(BrainContext c, Unit u, float r)
+        {
+            int n = 0;
+            foreach (var e in c.Enemies)
+            {
+                if (e.CurrentTargetId == u.Id && Vec2.Distance(e.Pos, u.Pos) <= r + e.Radius) n++;
+            }
+            return n;
+        }
+
+        private static void BulwarkChoices(BrainContext c)
+        {
+            var u = c.U;
+            if (c.Ready(AbilityId.BulwarkBarrier) && u.Shield < u.MaxHp * 0.08f)
+            {
+                int hitting = Attackers(c, u, 6f);
+                float s = -1f;
+                if (c.Boss != null && c.Boss.CurrentTargetId == u.Id) s = 80f;
+                else if (hitting >= 1) s = 64f + 5f * Math.Min(hitting, 4);
+                if (c.Tier <= 1 && c.EnemiesWithin(u.Pos, 6f) > 0) s = Math.Max(s, 68f);
+                if (s > 0f) c.Offer(s, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.BulwarkBarrier, Point = u.Pos }, c.Debug ? $"Bulwark Barrier ({hitting} on me)" : null);
+            }
+            if (c.Ready(AbilityId.AegisLink))
+            {
+                int hunted = 0;
+                bool healer = false;
+                foreach (var m in c.Sq.Members)
+                {
+                    if (m == u || !m.IsActive || m.Shield > 20f || Vec2.Distance(m.Pos, u.Pos) > 12f) continue;
+                    if (Attackers(c, m, 8f) > 0)
+                    {
+                        hunted++;
+                        if (m.Role == Role.Healer) healer = true;
+                    }
+                }
+                float s = hunted > 0 ? 66f + 6f * hunted + (healer ? 8f : 0f) : -1f;
+                var boss = c.W.Boss;
+                if (c.Boss != null && boss != null && (boss.BlastPending || (boss.Overheated && boss.NextBlastIn < 1.5f))) s = Math.Max(s, 86f);
+                if (s > 0f) c.Offer(s, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.AegisLink, TargetId = u.Id, Point = u.Pos }, c.Debug ? $"Aegis Link ({hunted} hunted)" : null);
+            }
+        }
+
+        private static void IronHideChoice(BrainContext c)
+        {
+            var u = c.U;
+            if (u.DrTime > 0f) return;
+            int hitting = Attackers(c, u, 6f);
+            float s = -1f;
+            if (hitting >= 2) s = 66f + 4f * Math.Min(hitting, 5);
+            if (u.HpFraction < 0.5f && hitting >= 1) s = Math.Max(s, 76f);
+            if (c.Boss != null && c.Boss.CurrentTargetId == u.Id) s = Math.Max(s, 74f);
+            if (c.Tier <= 1 && hitting >= 1) s = Math.Max(s, 68f);
+            if (s > 0f) c.Offer(s, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.IronHide, Point = u.Pos }, c.Debug ? $"Iron Hide ({hitting} on me)" : null);
+        }
+
+        private static void MenderPathChoices(BrainContext c)
+        {
+            var u = c.U;
+            var w = c.W;
+            if (c.Ready(AbilityId.Surge))
+            {
+                // Burst beats the beam (it outscores Mend Beam on the same ally) once someone is properly hurt.
+                float tankBias = c.P(InstinctParam.TankBias);
+                Unit best = null;
+                float bestS = -1f;
+                foreach (var a in c.Sq.Members)
+                {
+                    if (!a.IsActive || Vec2.Distance(a.Pos, u.Pos) > 16f || a.Hp >= a.HealCap - 25f) continue;
+                    float frac = a.HpFraction;
+                    if (frac > 0.65f) continue;
+                    float s = 66f + (1f - frac) * 70f + (a.Role == Role.Tank ? tankBias : 0f);
+                    if (s > bestS)
+                    {
+                        bestS = s;
+                        best = a;
+                    }
+                }
+                if (best != null) c.Offer(bestS, BrainContext.AbilityOn(AbilityId.Surge, best), c.Debug ? $"Surge {best.Name}" : null);
+            }
+            if (c.Ready(AbilityId.SanctuaryPulse))
+            {
+                int hurt = 0;
+                foreach (var a in c.Sq.Members)
+                {
+                    if (a.IsActive && Vec2.Distance(a.Pos, u.Pos) <= 9f && a.HpFraction < 0.8f && a.Hp < a.HealCap - 15f) hurt++;
+                }
+                if (hurt >= 2) c.Offer(64f + 5f * hurt, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.SanctuaryPulse, Point = u.Pos }, c.Debug ? $"Sanctuary Pulse ({hurt})" : null);
+            }
+            if (c.Ready(AbilityId.Ward))
+            {
+                Unit best = null;
+                float bestS = -1f;
+                foreach (var a in c.Sq.Members)
+                {
+                    if (!a.IsActive || a.Shield > 25f || Vec2.Distance(a.Pos, u.Pos) > 16f) continue;
+                    int hitting = Attackers(c, a, 8f);
+                    if (hitting == 0 && !(a.Role == Role.Tank && c.InFight)) continue;
+                    float s = 60f + 6f * Math.Min(hitting, 4) + (a.Role == Role.Tank ? 4f : 0f) + (a.Role == Role.Healer || a.Role == Role.Siege ? 3f : 0f);
+                    if (s > bestS)
+                    {
+                        bestS = s;
+                        best = a;
+                    }
+                }
+                var boss = w.Boss;
+                if (c.Boss != null && boss != null && boss.BlastPending && best != null) bestS = Math.Max(bestS, 84f);
+                if (best != null) c.Offer(bestS, BrainContext.AbilityOn(AbilityId.Ward, best), c.Debug ? $"Ward {best.Name}" : null);
+            }
+            if (c.Ready(AbilityId.Renewal))
+            {
+                var hurt = AbilitySystem.MostHurt(w, u, 14f, 3);
+                int n = 0;
+                Unit first = null;
+                foreach (var a in hurt)
+                {
+                    if (a.HpFraction < 0.85f && a.Status.RegenTime <= 1f)
+                    {
+                        n++;
+                        first ??= a;
+                    }
+                }
+                if (first != null && (n >= 2 || c.Tier <= 1)) c.Offer(64f + 4f * n, BrainContext.AbilityOn(AbilityId.Renewal, first), c.Debug ? $"Renewal ({n})" : null);
+            }
+        }
+
+        private static void BruiserPathChoices(BrainContext c, Unit cur, bool inReach)
+        {
+            var u = c.U;
+            var w = c.W;
+            if (cur == null) return;
+            if (c.Ready(AbilityId.Eviscerate) && inReach && u.Combo >= 3)
+            {
+                float s = 62f + 6f * (u.Combo - 3) + (u.Combo >= Balance.MaxCombo ? 10f : 0f);
+                if (cur.HpFraction < 0.25f) s = Math.Max(s, 80f);
+                if (cur.Kind == UnitKind.Rustmaw && w.Boss != null && (w.Boss.Staggered || w.Boss.VentsExposed)) s = Math.Max(s, 82f);
+                c.Offer(s, BrainContext.AbilityOn(AbilityId.Eviscerate, cur), c.Debug ? $"Eviscerate ({u.Combo} pts)" : null);
+            }
+            if (c.Ready(AbilityId.BladeFlurry) && inReach && u.HasteTime <= 0f)
+            {
+                bool big = c.Enemies.Count >= 2 || c.Boss != null;
+                float s = c.Tier <= 1 ? 66f : (big ? 70f : -1f);
+                if (s > 0f) c.Offer(s, new Intent { Kind = IntentKind.Ability, Ability = AbilityId.BladeFlurry, Point = u.Pos }, c.Debug ? "Blade Flurry" : null);
+            }
+            if (c.Ready(AbilityId.SkullCrack))
+            {
+                Unit pick = null;
+                float bestS = -1f;
+                foreach (var e in c.Enemies)
+                {
+                    if (Vec2.Distance(u.Pos, e.Pos) > u.ReachTo(e, 1.9f) + 1.5f || e.Status.StunTime > 0.3f) continue;
+                    float s = -1f;
+                    if ((e.Action == UnitAction.Casting || e.Action == UnitAction.Channel) && c.Tier >= 1) s = 86f;
+                    else if (c.TargetsSquadmate(e, out var v) && v.Role == Role.Healer) s = 76f;
+                    else if (e == cur) s = c.Tier <= 1 ? 64f : (e.Def.Attack != null && e.Def.Attack.Damage >= 30f ? 68f : 58f);
+                    if (s > bestS)
+                    {
+                        bestS = s;
+                        pick = e;
+                    }
+                }
+                if (pick != null) c.Offer(bestS, BrainContext.AbilityOn(AbilityId.SkullCrack, pick), c.Debug ? "Skull Crack " + pick.Def.Name : null);
+            }
+            if (c.Ready(AbilityId.HamstringSweep) && inReach)
+            {
+                var def = AbilityDefs.Get(AbilityId.HamstringSweep);
+                Vec2 dir = (cur.Pos - u.Pos).Normalized;
+                int n = 0;
+                foreach (var e in c.Enemies)
+                {
+                    if (AbilitySystem.InCone(u.Pos, dir, u.Radius + def.Range + 0.9f + e.Radius, def.ArcDeg, e.Pos)) n++;
+                }
+                float s = c.Tier <= 1 ? 64f : (n >= 2 ? 64f + 4f * n : -1f);
+                if (s > 0f) c.Offer(s, BrainContext.AbilityOn(AbilityId.HamstringSweep, cur), c.Debug ? $"Hamstring Sweep ({n})" : null);
+            }
+        }
+
+        /// <summary>Most enemies within radius of one of them, and where.</summary>
+        private static int BestCluster(BrainContext c, float radius, out Vec2 at)
+        {
+            at = c.EnemyCenter;
+            int best = 0;
+            foreach (var e in c.Enemies)
+            {
+                int n = c.EnemiesWithin(e.Pos, radius);
+                if (n > best)
+                {
+                    best = n;
+                    at = e.Pos;
+                }
+            }
+            return best;
+        }
+
+        private static void SiegePathChoices(BrainContext c, Unit cur)
+        {
+            var u = c.U;
+            var w = c.W;
+            if (cur != null && c.Ready(AbilityId.CorrosiveRound) && cur.Status.AcidTime < 1f
+                && Vec2.Distance(u.Pos, cur.Pos) <= 18f + cur.Radius && w.Nav.SightClear(u.Pos, cur.Pos) && cur.HpFraction > 0.2f)
+            {
+                bool tough = cur.Armor >= 40f || cur.MaxHp >= 400f;
+                float s = c.Tier <= 1 ? 66f : 64f + (tough ? 8f : 0f);
+                c.Offer(s, BrainContext.AbilityOn(AbilityId.CorrosiveRound, cur), c.Debug ? "Corrosive Round" : null);
+            }
+            if (c.Ready(AbilityId.Contagion))
+            {
+                int n = BestCluster(c, 4.5f, out Vec2 at);
+                if (Vec2.Distance(u.Pos, at) <= 16f && (n >= 3 || (n >= 2 && c.Tier <= 1) || (c.Boss != null && n >= 1)))
+                    c.Offer(66f + 4f * Math.Min(n, 5), BrainContext.AbilityAt(AbilityId.Contagion, at, Vec2.Zero), c.Debug ? $"Contagion ({n})" : null);
+            }
+            if (cur != null && c.Ready(AbilityId.ScatterShot))
+            {
+                var def = AbilityDefs.Get(AbilityId.ScatterShot);
+                Vec2 dir = (cur.Pos - u.Pos).Normalized;
+                int n = 0;
+                foreach (var e in c.Enemies)
+                {
+                    if (AbilitySystem.InCone(u.Pos, dir, def.Range + u.Radius + e.Radius, def.ArcDeg, e.Pos)) n++;
+                }
+                float s = c.Tier <= 1 ? (n >= 1 ? 64f : -1f) : (n >= 2 ? 62f + 5f * n : -1f);
+                if (s > 0f && Vec2.Distance(u.Pos, cur.Pos) <= def.Range + cur.Radius)
+                    c.Offer(s, BrainContext.AbilityOn(AbilityId.ScatterShot, cur), c.Debug ? $"Scatter Shot ({n})" : null);
+            }
+            if (c.Ready(AbilityId.FragGrenade))
+            {
+                int n = BestCluster(c, 4f, out Vec2 at);
+                if (Vec2.Distance(u.Pos, at) <= 14f && (n >= 2 || c.Tier <= 1) && n >= 1)
+                {
+                    bool friendsClose = false;
+                    foreach (var m in c.Sq.Members)
+                    {
+                        if (m.IsActive && m.Role != Role.Tank && Vec2.Distance(m.Pos, at) < 2f) friendsClose = true;
+                    }
+                    if (!friendsClose) c.Offer(64f + 5f * Math.Min(n, 5), BrainContext.AbilityAt(AbilityId.FragGrenade, at, Vec2.Zero), c.Debug ? $"Frag Grenade ({n})" : null);
+                }
+            }
+        }
+
+        private static void WarwrightPathChoices(BrainContext c)
+        {
+            var u = c.U;
+            var w = c.W;
+            if (c.Ready(AbilityId.TremorCharge))
+            {
+                int n = BestCluster(c, 4f, out Vec2 at);
+                float s = -1f;
+                if (n >= 2) s = 64f + 4f * Math.Min(n, 5);
+                if (c.Tier <= 1 && n >= 1) s = Math.Max(s, 62f);
+                foreach (var e in c.Enemies)
+                {
+                    if (c.TargetsSquadmate(e, out var v) && v.Role == Role.Healer && Vec2.Distance(e.Pos, v.Pos) < 6f)
+                    {
+                        s = Math.Max(s, 74f);
+                        at = e.Pos;
+                    }
+                }
+                if (s > 0f && Vec2.Distance(u.Pos, at) <= 12f) c.Offer(s, BrainContext.AbilityAt(AbilityId.TremorCharge, at, Vec2.Zero), c.Debug ? $"Tremor Charge ({n})" : null);
+            }
+            if (c.Ready(AbilityId.EarthenBastion))
+            {
+                // A charge lane: the long wall makes Rustmaw crash just like a rampart.
+                foreach (var t in w.Telegraphs)
+                {
+                    if (t.Removed || t.Remaining < 0.9f || t.Threatens != Faction.Player || t.Shape != TelegraphShape.Line || t.Length <= 8f) continue;
+                    Vec2 p = t.Pos + t.Dir * Math.Min(t.Length * 0.55f, 11f);
+                    if (Vec2.Distance(u.Pos, p) < 12f && !c.OwnWallNear(p, 3f))
+                        c.Offer(93f, BrainContext.AbilityAt(AbilityId.EarthenBastion, w.Nav.NearestWalkable(p, 3), t.Dir.Right), c.Debug ? "Bastion: block the charge" : null);
+                }
+                bool holding = c.Cmd == CommandType.HoldPosition || c.Cmd == CommandType.Fortify || c.Cmd == CommandType.DefensiveFormation;
+                Vec2 front = c.Anchor + c.Fwd * 4.5f;
+                if (holding && c.Enemies.Count >= 3 && !c.OwnWallNear(front, 3f))
+                    c.Offer(63f, BrainContext.AbilityAt(AbilityId.EarthenBastion, w.Nav.NearestWalkable(front, 3), c.Rt), c.Debug ? "Bastion in front" : null);
+            }
+            if (c.Ready(AbilityId.Overcharge))
+            {
+                int works = 0;
+                foreach (var s in w.Structures)
+                {
+                    if (s.Removed || s.OwnerSquad != c.Sq || Vec2.Distance(s.Pos, u.Pos) > 14f) continue;
+                    if (s.Kind == StructureKind.BoltTurret || s.Kind == StructureKind.MortarPit || s.Kind == StructureKind.ArcPylon) works++;
+                    else if (s.Kind == StructureKind.Rampart && s.Hp < s.MaxHp * 0.5f) works++;
+                }
+                if (works >= 2 || (works >= 1 && c.Tier <= 1))
+                    c.Offer(64f + 4f * Math.Min(works, 4), new Intent { Kind = IntentKind.Ability, Ability = AbilityId.Overcharge, Point = u.Pos }, c.Debug ? $"Overcharge ({works})" : null);
+            }
+            if (c.Ready(AbilityId.ArcPylon) && c.Enemies.Count >= (c.Tier <= 1 ? 1 : 2))
+            {
+                Vec2 p = w.Nav.NearestWalkable(c.Slot(Role.Warwright) + c.Fwd * 1.5f, 3);
+                if (c.EnemiesWithin(p, 12f) > 0) c.Offer(67f, BrainContext.AbilityAt(AbilityId.ArcPylon, p, Vec2.Zero), c.Debug ? "Arc Pylon" : null);
+            }
         }
     }
 }

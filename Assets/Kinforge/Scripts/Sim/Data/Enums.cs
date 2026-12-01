@@ -122,8 +122,83 @@ namespace Kinforge.Sim
         WeldBeam,
         RustmawSwipe,
 
-        // Shieldbearer ability slot 4 (opens at Doctrine tier 3)
+        // Shieldbearer: Juggernaut path rank II
         TitanForm,
+
+        // Shieldbearer paths
+        BulwarkBarrier,
+        AegisLink,
+        IronHide,
+
+        // Mender paths
+        Surge,
+        SanctuaryPulse,
+        Ward,
+        Renewal,
+
+        // Bruiser paths
+        Eviscerate,
+        BladeFlurry,
+        SkullCrack,
+        HamstringSweep,
+
+        // Siegewright paths
+        CorrosiveRound,
+        Contagion,
+        ScatterShot,
+        FragGrenade,
+
+        // Warwright paths
+        TremorCharge,
+        EarthenBastion,
+        Overcharge,
+        ArcPylon,
+
+        // Tools
+        FieldDressing,
+    }
+
+    /// <summary>The five gear slots every Vhorn has: three armour pieces, a weapon and a tool.</summary>
+    public enum GearSlot : byte
+    {
+        Head,
+        Chest,
+        Legs,
+        Weapon,
+        Tool,
+    }
+
+    /// <summary>What a tool lets its bearer do, whatever their class.</summary>
+    public enum ToolKind : byte
+    {
+        None,
+        Hammer,   // builds siege works (Bolt Turret)
+        Shovel,   // moves earth (Raise Rampart)
+        FieldKit, // field dressings: gets downed kin back up
+    }
+
+    /// <summary>Each class picks one of two paths when it trains its first path ability at the War Hall.</summary>
+    public enum PathId : byte
+    {
+        None,
+        Bulwark,    // Shieldbearer: shields
+        Juggernaut, // Shieldbearer: mitigation and health
+        Lifebinder, // Mender: big direct heals
+        Warden,     // Mender: wards and heals over time
+        Reaver,     // Bruiser: combo points and burst
+        Breaker,    // Bruiser: crowd control
+        Blight,     // Siegewright: damage over time
+        Barrage,    // Siegewright: area damage
+        Sapper,     // Warwright: traps and earthworks
+        Artificer,  // Warwright: constructs
+    }
+
+    /// <summary>What to do with a fallen enemy's remains.</summary>
+    public enum SpoilsChoice : byte
+    {
+        Loot,    // take the gear it dropped
+        Scrap,   // break it down for materials
+        Essence, // absorb its essence (training currency; restores some mana and stamina)
     }
 
     public enum AbilityTarget : byte
@@ -154,6 +229,7 @@ namespace Kinforge.Sim
         RegenField,
         Building,
         Hatch,
+        ArcPylon,
     }
 
     public enum BuildingKind : byte
@@ -204,5 +280,6 @@ namespace Kinforge.Sim
         FromStructure = 64,
         Environment = 128,
         Execute = 256,
+        Area = 512,      // an area ability (Barrage passive, Killing Field bond)
     }
 }

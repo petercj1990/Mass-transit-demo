@@ -32,6 +32,9 @@ namespace Kinforge.Sim
                     }
                 }
                 if (u.TitanTime > 0f || u.TitanT > 0f) Titan.Tick(w, u, dt);
+                if (u.ShieldTime > 0f && (u.ShieldTime -= dt) <= 0f) u.Shield = 0f;
+                if (u.DrTime > 0f) u.DrTime -= dt;
+                if (u.HasteTime > 0f) u.HasteTime -= dt;
 
                 ref var st = ref u.Status;
 
@@ -47,6 +50,18 @@ namespace Kinforge.Sim
                     u.Status.BleedTime -= dt;
                     Combat.Deal(w, w.FindEntity(u.Status.BleedSource), u, u.Status.BleedDps * dt, DamageType.Kinetic, HitFlags.DoT);
                     if (u.Life != LifeState.Active) continue;
+                }
+                if (u.Status.AcidTime > 0f)
+                {
+                    u.Status.AcidTime -= dt;
+                    Combat.Deal(w, w.FindEntity(u.Status.AcidSource), u, u.Status.AcidDps * dt, DamageType.Corrosive, HitFlags.DoT);
+                    if (u.Life != LifeState.Active) continue;
+                    if (u.Status.AcidTime <= 0f) u.Status.AcidDps = 0f;
+                }
+                if (u.Status.RegenTime > 0f)
+                {
+                    u.Status.RegenTime -= dt;
+                    Combat.Heal(w, w.FindUnitAny(u.Status.RegenSource), u, u.Status.RegenHps * dt, false);
                 }
 
                 ref var s2 = ref u.Status;

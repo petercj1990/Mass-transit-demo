@@ -34,6 +34,8 @@ namespace Kinforge.Sim
         public Unit Boss;
         /// <summary>Share of mana and stamina this unit keeps back (0 for green units, who spend freely).</summary>
         public float Reserve;
+        /// <summary>Taken off routine tool uses by a non-specialist (a tank with a shovel still tanks first).</summary>
+        public float RoutinePenalty;
 
         public Intent Best;
         public float BestScore;
@@ -54,6 +56,7 @@ namespace Kinforge.Sim
             _count = 0;
             Best = default;
             BestScore = float.MinValue;
+            RoutinePenalty = 0f;
 
             Enemies.Clear();
             Boss = null;

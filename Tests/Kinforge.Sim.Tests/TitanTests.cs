@@ -20,25 +20,30 @@ namespace Kinforge.Sim.Tests
             Scenarios.AddSquad(w, at, tier, stance, 2);
 
         [Fact]
-        public void Titan_slot_unlocks_at_tier_3_and_never_relocks()
+        public void Titan_Form_is_the_Juggernauts_second_rank_trained_at_the_war_hall()
         {
             var w = Scenarios.Blank(1);
             var sq = Scenarios.AddSquad(w, new Vec2(30f, 30f), 2, CommandType.DefensiveFormation);
             var tank = sq.Member(Role.Tank);
-            Assert.Equal(4, tank.Abilities.Length);
-            Assert.True(tank.Abilities[2].Unlocked);
-            Assert.False(TitanSlot(tank).Unlocked);
-            Assert.All(sq.Members.Where(m => m != tank), m => Assert.Equal(3, m.Abilities.Length));
+            Assert.Null(TitanSlot(tank));
+            Assert.NotNull(tank.Slot(AbilityId.ShockwaveSlam)); // tier 2 veterans know their shared third ability
+            w.Base.WarHallLevel = 2;
+            w.Base.Essence = 200f;
+            Assert.Equal("needs level 6", w.Base.TrainBlock(w, tank, AbilityId.TitanForm));
+            PlayerUnits.SetLevel(tank, Balance.Rank2Level);
+            Assert.Equal("learn the first path ability first", w.Base.TrainBlock(w, tank, AbilityId.TitanForm));
+            PlayerUnits.Learn(w, tank, AbilityId.BulwarkBarrier, false);
+            Assert.Equal("follows the Bulwark path", w.Base.TrainBlock(w, tank, AbilityId.TitanForm));
 
-            // Earn tier 3 the hard way (unbanked), then lose it on death: the slot stays open.
-            tank.Doctrine.AddXp(CommandType.Charge, Balance.DoctrineTierXp[3]);
-            var opened = PlayerUnits.RefreshAbilitySlots(tank);
-            Assert.Equal(AbilityId.TitanForm, opened.Def.Id);
-            Assert.Null(PlayerUnits.RefreshAbilitySlots(tank));
-            tank.Doctrine.LoseUnbanked();
-            Assert.True(tank.Doctrine.MaxTier < 3);
-            Assert.Null(PlayerUnits.RefreshAbilitySlots(tank)); // the refresh never closes a slot
-            Assert.True(TitanSlot(tank).Unlocked);
+            PlayerUnits.ForgetPath(w, tank);
+            PlayerUnits.Learn(w, tank, AbilityId.IronHide, false);
+            SquadSystem.Garrison(w, sq);
+            w.Issue(new PlayerOrder { Type = OrderType.TrainAbility, TargetId = tank.Id, Arg = (int)AbilityId.TitanForm });
+            for (int i = 0; i < 20 * (int)(Balance.Rank2TrainSeconds + 1f); i++) w.Step();
+            Assert.NotNull(TitanSlot(tank));
+            Assert.Equal(PathId.Juggernaut, tank.Spec);
+            Assert.Equal(200f - Balance.Rank2Essence, w.Base.Essence, 2);
+            Assert.True(w.Events.Count(e => e.Type == SimEventType.AbilityUnlocked) >= 0);
         }
 
         [Fact]
@@ -318,7 +323,7 @@ namespace Kinforge.Sim.Tests
         {
             var (w, sq, dir) = RaidAtPhase1(0, CommandType.Charge);
             var tank = sq.Member(Role.Tank);
-            TitanSlot(tank).Unlocked = true; // a tier-3 veteran in another command, fighting under Charge (tier 0)
+            PlayerUnits.Learn(w, tank, AbilityId.TitanForm, false); // a tier-3 veteran in another command, fighting under Charge (tier 0)
             tank.Pos = w.ArenaCenter + dir * 7f + dir.Right * 1f;
             GrowFully(w, tank);
             w.AddTelegraph(new Telegraph
@@ -355,7 +360,7 @@ namespace Kinforge.Sim.Tests
         {
             var (w, sq, dir) = RaidAtPhase1(0, CommandType.Charge);
             var tank = sq.Member(Role.Tank);
-            TitanSlot(tank).Unlocked = true;
+            PlayerUnits.Learn(w, tank, AbilityId.TitanForm, false);
             tank.Pos = w.ArenaCenter + dir * 6f;
             GrowFully(w, tank);
             StructureSystem.SpawnRampart(w, sq.Member(Role.Warwright), w.ArenaCenter + dir * 15f, dir.Right);

@@ -20,9 +20,66 @@ namespace Kinforge.Sim
         public const float TurretSight = 12f;
         public const float BaseRadius = 16f;        // inside this: deposit, bank Doctrine XP, rest bonus
         public const int StartingSquads = 1;
-        public const int MaxWarHallLevel = 3;       // one kin-band; each War Hall level drills it stronger
-        public const float HallHealthPerLevel = 0.12f;   // max health per War Hall level above 1
-        public const float HallResourcePerLevel = 0.25f; // max mana and stamina per War Hall level above 1
+        public const int MaxWarHallLevel = 2;       // level 2 teaches the rank II path abilities
+
+        // --- Levels: earned in the field, from kills ---------------------------------------------
+        // Cumulative XP to reach levels 1..10.
+        public static readonly int[] LevelXp = { 0, 30, 75, 140, 225, 330, 460, 620, 810, 1030 };
+        public const int MaxLevel = 10;
+        public const float LevelXpPerKill = 10f;    // times the enemy's XP value, more for tougher camps
+        public const float LevelHealth = 0.03f;     // max health per level above 1
+        public const float LevelResource = 0.05f;   // max mana and stamina per level above 1
+        public const float LevelPower = 0.02f;      // damage and healing per level above 1
+
+        // --- Training: new abilities are learned at the War Hall, while garrisoned ---------------
+        public const int SharedLevel = 2;           // each class's third ability
+        public const int Rank1Level = 3;            // first ability of a path (choosing it commits the unit)
+        public const int Rank2Level = 6;            // second path ability (needs War Hall level 2)
+        public const int SharedEssence = 8;
+        public const int Rank1Essence = 20;
+        public const int Rank2Essence = 40;
+        public const int RespecEssence = 15;        // forget a path to pick the other one
+        public const float SharedTrainSeconds = 8f;
+        public const float Rank1TrainSeconds = 12f;
+        public const float Rank2TrainSeconds = 18f;
+
+        // --- Spoils: what to do with what you kill ------------------------------------------------
+        public const float SpoilsRange = 30f;       // remains this close to the kin-band can be looted out of combat
+        public const float SpoilsAbandon = 50f;     // remains rot once the kin-band walks this far away...
+        public const float SpoilsLinger = 12f;      // ...for this long
+        public const float SpoilsExpire = 180f;
+        public const int PackSize = 8;              // items the kin-band can carry; the stash at home is unlimited
+        public const float EssencePerXp = 5f;       // essence per enemy XP value
+        public const float EssenceRestore = 0.12f;  // absorbing essence restores this share of mana and stamina
+        public const float ScrapYield = 1.5f;       // scrapping yields this much more than the old automatic loot
+        public const float TierYield = 0.5f;        // per camp tier above 1: more essence, scrap and XP
+
+        // --- Gear ---------------------------------------------------------------------------------
+        public static readonly float[] AffixPower = { 0f, 0.10f, 0.18f, 0.28f };   // path affix by item tier
+        public const float ToolPowerPerTier = 0.3f;
+        public const float HeadShare = 0.2f, ChestShare = 0.47f, LegsShare = 0.33f; // armour piece split of a full set
+
+        // --- Path passives (only for units on that path; gear affixes add to them) ----------------
+        public const float BulwarkShield = 0.2f;     // shields cast
+        public const float JuggernautHealth = 0.1f;  // max health (and +10 armour)
+        public const float JuggernautArmor = 10f;
+        public const float LifebinderHeal = 0.15f;   // direct heals
+        public const float WardenWard = 0.2f;        // wards, heals over time and Regen Field
+        public const float ReaverFinisher = 0.15f;   // finisher damage
+        public const float BreakerControl = 0.25f;   // stun, root and slow durations
+        public const float BlightDot = 0.25f;        // damage over time
+        public const float BarrageArea = 0.15f;      // area ability damage
+        public const float SapperWorks = 0.4f;       // rampart and spike field health and duration
+        public const float ArtificerWorks = 0.4f;    // turret, mortar and pylon damage and health
+        public const int MaxCombo = 5;
+
+        // --- Bonds: two paths that work together give the whole kin-band a bonus ------------------
+        public const float BondAnvil = 0.2f;         // Juggernaut + Breaker: damage to stunned or rooted enemies
+        public const float BondShieldwall = 0.3f;    // Bulwark + Warden: all shields
+        public const float BondOpenWounds = 0.15f;   // Reaver + Blight: damage to enemies with a DoT
+        public const float BondKillingField = 0.25f; // Barrage + Sapper: area damage to slowed or rooted enemies
+        public const float BondMendedSteel = 0.25f;  // Lifebinder + Juggernaut: healing on the Shieldbearer
+        public const float BondSiegeLine = 0.25f;    // Artificer + Barrage: construct damage
 
         // --- Direct control (WASD / gamepad steering) ----------------------------------------------
         public const float SteerTimeout = 0.3f;     // steering input older than this is treated as released
@@ -121,25 +178,24 @@ namespace Kinforge.Sim
         public const float TitanCastCooldown = 1f;     // cooldown while casting; the full cooldown starts when it grows
 
         // --- Rustmaw, tuned for one kin-band ------------------------------------------------------
-        public const float RustmawHp = 8500f;
-        public const float RustmawSwipe = 60f;
-        public const float RustmawChargeHit = 80f;
-        public const float RustmawEruption = 55f;
-        public const float RustmawBlast = 90f;
-        public const int RustmawHoundsPerWave = 2;
-        public const float RustmawEnrageAfter = 100f;    // seconds into a phase before its damage ramps
+        public const float RustmawHp = 18000f;
+        public const float RustmawSwipe = 80f;
+        public const float RustmawChargeHit = 105f;
+        public const float RustmawEruption = 75f;
+        public const float RustmawBlast = 120f;
+        public const int RustmawHoundsPerWave = 3;
+        public const float RustmawEnrageAfter = 90f;    // seconds into a phase before its damage ramps
 
         // --- Engineers ---------------------------------------------------------------------------
         public const int MaxTurretsPerSquad = 2;
         public const int MaxMortarsPerSquad = 1;
         public const int MaxRampartsPerSquad = 4;
         public const int MaxSpikeFieldsPerSquad = 2;
+        public const int MaxPylonsPerSquad = 1;
 
         // --- Doctrine -----------------------------------------------------------------------------
         // Cumulative XP needed for tiers 1..5. Recruits start at tier 0 ("no Doctrine").
         public static readonly float[] DoctrineTierXp = { 0f, 15f, 60f, 150f, 320f, 600f };
-        public const int ThirdAbilityTier = 2;        // ability slot 3 opens at Doctrine tier 2 in any command
-        public const int FourthAbilityTier = 3;       // slot 4 (only the Shieldbearer has one: Titan Form) at tier 3
         public const float DoctrineXpPerSecond = 1f;
         public const float DoctrineKillXp = 3f;
         public const float DoctrineWinMul = 1.25f;
@@ -165,6 +221,7 @@ namespace Kinforge.Sim
         public const float MeteorRadius = 5f;
         public const float MeteorDamage = 90f;
         public const float CampRespawnSeconds = 240f;
+        public const float CampTierMight = 0.3f;      // enemies in tier 2 and 3 camps (and later war parties) have this much more health and damage per tier
         public const float WarPartyFirstAt = 540f;
         public const float WarPartyInterval = 300f;
     }

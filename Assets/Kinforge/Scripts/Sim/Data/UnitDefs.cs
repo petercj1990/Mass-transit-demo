@@ -50,6 +50,7 @@ namespace Kinforge.Sim
         /// <summary>Body for sprinting, dodging and heavy physical moves.</summary>
         public float MaxStamina;
         public float[] Resist = { 1f, 1f, 1f, 1f, 1f, 1f };
+        /// <summary>Abilities the unit always has. Vhorn learn more at the War Hall and get one from their tool.</summary>
         public AbilityId[] Kit = new AbilityId[0];
         public bool Flying;
         public float Height = 2f;
@@ -82,7 +83,7 @@ namespace Kinforge.Sim
                 Kind = UnitKind.Shieldbearer, Name = "Shieldbearer", Role = Role.Tank,
                 MaxHp = 430f, Armor = 40f, Speed = 4.2f, Radius = 0.75f, Mass = 3.5f, ThreatMul = 3f, Carry = 30f, Height = 2.3f, MaxMana = 70f, MaxStamina = 120f,
                 Attack = new AttackDef { Name = "Shield Mace", Range = 1.6f, Damage = 14f, Type = DamageType.Kinetic, Cooldown = 1.4f, Windup = 0.35f, StaminaCost = 2f },
-                Kit = new[] { AbilityId.TauntRoar, AbilityId.ShieldBash, AbilityId.ShockwaveSlam, AbilityId.TitanForm },
+                Kit = new[] { AbilityId.TauntRoar, AbilityId.ShieldBash },
                 Blurb = "Holds enemy attention, body-blocks and protects the Mender.",
             });
             Add(new UnitDef
@@ -90,7 +91,7 @@ namespace Kinforge.Sim
                 Kind = UnitKind.Mender, Name = "Mender", Role = Role.Healer,
                 MaxHp = 220f, Armor = 10f, Speed = 4.5f, Radius = 0.55f, Mass = 1f, Carry = 20f, Height = 2.1f, MaxMana = 170f, MaxStamina = 70f,
                 Attack = new AttackDef { Name = "Sear Bolt", Range = 14f, Damage = 8f, Type = DamageType.Thermal, Cooldown = 1.6f, Windup = 0.3f, Projectile = true, ProjectileSpeed = 26f, SpreadDeg = 2.5f },
-                Kit = new[] { AbilityId.MendBeam, AbilityId.RegenField, AbilityId.Stabilize },
+                Kit = new[] { AbilityId.MendBeam, AbilityId.Stabilize },
                 Blurb = "Keeps the squad alive, stabilises downed kin.",
             });
             Add(new UnitDef
@@ -98,7 +99,7 @@ namespace Kinforge.Sim
                 Kind = UnitKind.Bruiser, Name = "Bruiser", Role = Role.Melee,
                 MaxHp = 300f, Armor = 20f, Speed = 4.8f, Radius = 0.6f, Mass = 1.6f, Carry = 20f, Height = 2.2f, MaxMana = 50f, MaxStamina = 120f,
                 Attack = new AttackDef { Name = "Twin Blades", Range = 1.7f, Damage = 22f, Type = DamageType.Kinetic, Cooldown = 1.1f, Windup = 0.28f, StaminaCost = 3f },
-                Kit = new[] { AbilityId.Cleave, AbilityId.GutHook, AbilityId.CorrodeEdge },
+                Kit = new[] { AbilityId.Cleave, AbilityId.GutHook },
                 Blurb = "Close-range damage; finishes what the Warwright traps.",
             });
             Add(new UnitDef
@@ -106,15 +107,15 @@ namespace Kinforge.Sim
                 Kind = UnitKind.Siegewright, Name = "Siegewright", Role = Role.Siege,
                 MaxHp = 230f, Armor = 12f, Speed = 4.3f, Radius = 0.55f, Mass = 1.1f, Carry = 20f, Height = 2.1f, MaxMana = 120f, MaxStamina = 80f,
                 Attack = new AttackDef { Name = "Long Rifle", Range = 18f, Damage = 20f, Type = DamageType.Kinetic, Cooldown = 1.6f, Windup = 0.25f, Projectile = true, ProjectileSpeed = 42f, SpreadDeg = 2.2f },
-                Kit = new[] { AbilityId.BurstVolley, AbilityId.BoltTurret, AbilityId.MortarPit },
+                Kit = new[] { AbilityId.BurstVolley },
                 Blurb = "Ranged damage; builds turrets and siege works.",
             });
             Add(new UnitDef
             {
                 Kind = UnitKind.Warwright, Name = "Warwright", Role = Role.Warwright,
                 MaxHp = 280f, Armor = 25f, Speed = 4.2f, Radius = 0.65f, Mass = 1.8f, ThreatMul = 1.2f, Carry = 25f, Height = 2.2f, MaxMana = 140f, MaxStamina = 90f,
-                Attack = new AttackDef { Name = "Rig Hammer", Range = 1.6f, Damage = 10f, Type = DamageType.Kinetic, Cooldown = 1.5f, Windup = 0.35f, StaminaCost = 2f },
-                Kit = new[] { AbilityId.RaiseRampart, AbilityId.SpikeField, AbilityId.SnareCage },
+                Attack = new AttackDef { Name = "War Pick", Range = 1.6f, Damage = 10f, Type = DamageType.Kinetic, Cooldown = 1.5f, Windup = 0.35f, StaminaCost = 2f },
+                Kit = new[] { AbilityId.SpikeField },
                 Blurb = "Raises cover, lays traps and seals escape routes.",
             });
 

@@ -35,6 +35,12 @@ namespace Kinforge.Sim
         public float RegenHps;
         public float RegenTime;
         public int RegenSource;
+        public float AcidDps;
+        public float AcidTime;
+        public int AcidSource;
+
+        public bool HasDot => BurnTime > 0f || BleedTime > 0f || AcidTime > 0f;
+        public bool Held => StunTime > 0f || FrozenTime > 0f || RootTime > 0f;
 
         public bool Disabled => StunTime > 0f || FrozenTime > 0f;
         public bool Immobile => Disabled || RootTime > 0f;
@@ -84,9 +90,9 @@ namespace Kinforge.Sim
         public bool Injured;
         public float Facing;
         public Vec2 Velocity;
-        public int WeaponTier = 1;
-        public int ArmorTier = 1;
         public float ArmorOverride = -1f;
+        /// <summary>Enemies from deeper camps are tougher: health and damage multiplier.</summary>
+        public float Might = 1f;
         public bool Untargetable;
         public float HeightOffset;
 
@@ -105,9 +111,26 @@ namespace Kinforge.Sim
         public float Mana;
         public float Stamina;
         public float Wound;
-        public int HallLevel = 1;
         public float LastExertTime = -999f;
         public float DodgeSince = -999f;
+
+        // Progression (Vhorn): field levels from kills, a path chosen at the War Hall, the abilities
+        // trained there, and five pieces of gear.
+        public int Level = 1;
+        public float Xp;
+        /// <summary>The path chosen at the War Hall (its first path ability commits the unit).</summary>
+        public PathId Spec;
+        public readonly List<AbilityId> Trained = new List<AbilityId>();
+        public readonly Item[] Gear = new Item[5];
+
+        // Builds: shields soak damage (and the wounds it would leave), Iron Hide cuts it, Reavers bank
+        // combo points, Blade Flurry hastes attacks.
+        public float Shield;
+        public float ShieldTime;
+        public float DrPct;
+        public float DrTime;
+        public int Combo;
+        public float HasteTime;
 
         // Action state
         public UnitAction Action;
@@ -182,8 +205,9 @@ namespace Kinforge.Sim
         {
             get
             {
-                float hp = Def.MaxHp * (1f + Balance.ArmorTierHealth * (ArmorTier - 1));
-                if (HallLevel > 1) hp *= 1f + Balance.HallHealthPerLevel * (HallLevel - 1);
+                float hp = Def.MaxHp * Might * (1f + GearHealth);
+                if (Level > 1) hp *= 1f + Balance.LevelHealth * (Level - 1);
+                if (Spec == PathId.Juggernaut) hp *= 1f + PathPower(PathId.Juggernaut);
                 if (Injured) hp *= Balance.InjuredMaxHpMul;
                 if (TitanT > 0f) hp *= 1f + (Balance.TitanHpMul - 1f) * TitanT;
                 return hp;
@@ -194,7 +218,8 @@ namespace Kinforge.Sim
         {
             get
             {
-                float a = ArmorOverride >= 0f ? ArmorOverride : Def.Armor + Balance.ArmorTierArmor * (ArmorTier - 1);
+                float a = ArmorOverride >= 0f ? ArmorOverride : Def.Armor + GearArmor;
+                if (Spec == PathId.Juggernaut) a += Balance.JuggernautArmor;
                 if (TitanT > 0f) a += Balance.TitanArmor * TitanT;
                 a -= Status.ShredStacks * Balance.ShredPerStack;
                 return a < 0f ? 0f : a;
@@ -203,8 +228,8 @@ namespace Kinforge.Sim
 
         public bool TitanActive => TitanTime > 0f;
 
-        public float MaxMana => Def.MaxMana * (1f + Balance.HallResourcePerLevel * (HallLevel - 1));
-        public float MaxStamina => Def.MaxStamina * (1f + Balance.HallResourcePerLevel * (HallLevel - 1));
+        public float MaxMana => Def.MaxMana * (1f + Balance.LevelResource * (Level - 1));
+        public float MaxStamina => Def.MaxStamina * (1f + Balance.LevelResource * (Level - 1));
         public float ManaFraction => MaxMana > 0f ? Mana / MaxMana : 0f;
         public float StaminaFraction => MaxStamina > 0f ? Stamina / MaxStamina : 0f;
         public bool Exhausted => Def.MaxStamina > 0f && Stamina < MaxStamina * Balance.ExhaustedFraction;
@@ -246,7 +271,67 @@ namespace Kinforge.Sim
         public float CarryLoad => Carry == null ? 0f : Carry.Total;
         public float LoadFraction => CarryCapacity > 0f ? KMath.Clamp01(CarryLoad / CarryCapacity) : 0f;
 
-        public float DamageMultiplier => 1f + Balance.WeaponTierDamage * (WeaponTier - 1);
+        // ---- Gear and path -------------------------------------------------------------------
+
+        public Item Weapon => Gear[(int)GearSlot.Weapon];
+        public int WeaponTier => Weapon?.Tier ?? 1;
+        /// <summary>Average armour tier (rounded down), for the Cradle's rebirth price.</summary>
+        public int ArmorTier => (int)((Tier(GearSlot.Head) + Tier(GearSlot.Chest) + Tier(GearSlot.Legs)) / 3f + 0.01f);
+        private int Tier(GearSlot s) => Gear[(int)s]?.Tier ?? 1;
+
+        public float GearHealth
+        {
+            get
+            {
+                float h = 0f;
+                foreach (var it in Gear) h += it?.Health ?? 0f;
+                return h;
+            }
+        }
+
+        public float GearArmor
+        {
+            get
+            {
+                float a = 0f;
+                foreach (var it in Gear) a += it?.Armor ?? 0f;
+                return a;
+            }
+        }
+
+        private float LevelMul => Level > 1 ? 1f + Balance.LevelPower * (Level - 1) : 1f;
+        public float DamageMultiplier => (1f + (Weapon?.Power ?? 0f)) * LevelMul;
+        public float HealMultiplier => (1f + (Weapon?.HealPower ?? 0f)) * LevelMul;
+
+        /// <summary>The path passive plus matching gear affixes, as a bonus fraction; 0 for any other path.</summary>
+        public float PathPower(PathId p)
+        {
+            if (p == PathId.None || Spec != p) return 0f;
+            float v = ClassDefs.Path(p)?.BasePower ?? 0f;
+            foreach (var it in Gear)
+            {
+                if (it != null && it.Path == p) v += it.Affix;
+            }
+            return v;
+        }
+
+        public ToolKind Tool => Gear[(int)GearSlot.Tool]?.Tool ?? ToolKind.None;
+        public float ToolPower => 1f + Balance.ToolPowerPerTier * ((Gear[(int)GearSlot.Tool]?.Tier ?? 1) - 1);
+
+        /// <summary>Knows an ability: from its class kit, training or its tool.</summary>
+        public bool Knows(AbilityId id)
+        {
+            if (Trained.Contains(id)) return true;
+            if (ClassDefs.ToolAbility(Tool) == id) return true;
+            foreach (var k in Def.Kit)
+            {
+                if (k == id) return true;
+            }
+            return false;
+        }
+
+        public int XpToNext => Level >= Balance.MaxLevel ? 0 : Balance.LevelXp[Level];
+        public float LevelProgress => Level >= Balance.MaxLevel ? 1f : KMath.InverseLerp(Balance.LevelXp[Level - 1], Balance.LevelXp[Level], Xp);
 
         /// <summary>Edge-to-edge reach turned into a centre-to-centre distance for this target.</summary>
         public float ReachTo(Entity target, float edgeRange) => edgeRange + Radius + (target != null ? target.Radius : 0f);

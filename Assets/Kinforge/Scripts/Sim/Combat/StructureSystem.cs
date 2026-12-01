@@ -6,11 +6,20 @@ namespace Kinforge.Sim
     /// <summary>Spawning and per-tick behaviour of engineer works, fields and base buildings.</summary>
     public static class StructureSystem
     {
-        public static Structure SpawnRampart(World w, Unit builder, Vec2 center, Vec2 dir, float length = 5f)
+        /// <summary>A Sapper's earthworks are tougher and last longer; a better shovel raises sturdier walls.</summary>
+        private static float Earthworks(Unit builder) => 1f + builder.PathPower(PathId.Sapper);
+
+        /// <summary>An Artificer's constructs are tougher (their damage bonus applies on hit).</summary>
+        private static float Constructs(Unit builder) => 1f + builder.PathPower(PathId.Artificer);
+
+        public static Structure SpawnRampart(World w, Unit builder, Vec2 center, Vec2 dir, float length = 5f, float hp = -1f, float life = -1f, float halfWidth = 0.55f)
         {
             var def = AbilityDefs.Get(AbilityId.RaiseRampart);
             dir = dir.Normalized;
             if (dir == Vec2.Zero) dir = Vec2.Forward;
+            float works = Earthworks(builder);
+            float maxHp = (hp > 0f ? hp : def.Power * builder.ToolPower) * works;
+            float lasts = (life > 0f ? life : def.Duration) * works;
             var s = new Structure
             {
                 Kind = StructureKind.Rampart,
@@ -20,11 +29,11 @@ namespace Kinforge.Sim
                 Pos = center,
                 Dir = dir,
                 HalfLen = length * 0.5f,
-                HalfWidth = 0.55f,
-                BaseMaxHp = def.Power,
-                Hp = def.Power,
-                Life = def.Duration,
-                MaxLife = def.Duration,
+                HalfWidth = halfWidth,
+                BaseMaxHp = maxHp,
+                Hp = maxHp,
+                Life = lasts,
+                MaxLife = lasts,
                 BlocksMove = true,
                 BlocksSight = true,
                 Radius = length * 0.5f,
@@ -49,12 +58,12 @@ namespace Kinforge.Sim
                 Pos = pos,
                 Dir = builder.Squad != null ? builder.Squad.Forward : Vec2.Forward,
                 Radius = 0.6f,
-                BaseMaxHp = 160f,
-                Hp = 160f,
+                BaseMaxHp = 160f * Constructs(builder),
+                Hp = 160f * Constructs(builder),
                 Life = def.Duration,
                 MaxLife = def.Duration,
                 Range = def.Radius,
-                Power = def.Power,
+                Power = def.Power * builder.ToolPower,
                 Type = DamageType.Kinetic,
                 BlocksMove = true,
                 BuiltAt = w.Time,
@@ -78,8 +87,8 @@ namespace Kinforge.Sim
                 OwnerSquad = builder.Squad,
                 Pos = pos,
                 Radius = 0.9f,
-                BaseMaxHp = 200f,
-                Hp = 200f,
+                BaseMaxHp = 200f * Constructs(builder),
+                Hp = 200f * Constructs(builder),
                 Life = def.Duration,
                 MaxLife = def.Duration,
                 Range = def.Radius,
@@ -96,9 +105,43 @@ namespace Kinforge.Sim
             return s;
         }
 
+        /// <summary>Artificer rank II: a pylon that zaps the nearest enemy; the arc chains on its own.</summary>
+        public static Structure SpawnPylon(World w, Unit builder, Vec2 pos)
+        {
+            var def = AbilityDefs.Get(AbilityId.ArcPylon);
+            pos = w.Nav.NearestWalkable(pos, 3);
+            var s = new Structure
+            {
+                Kind = StructureKind.ArcPylon,
+                Faction = builder.Faction,
+                OwnerUnitId = builder.Id,
+                OwnerSquad = builder.Squad,
+                Pos = pos,
+                Dir = builder.Squad != null ? builder.Squad.Forward : Vec2.Forward,
+                Radius = 0.55f,
+                BaseMaxHp = 150f * Constructs(builder),
+                Hp = 150f * Constructs(builder),
+                Life = def.Duration,
+                MaxLife = def.Duration,
+                Range = def.Radius,
+                Power = def.Power,
+                Type = DamageType.Arc,
+                BlocksMove = true,
+                BuiltAt = w.Time,
+                AttackCooldown = 0.6f,
+            };
+            s.Cells = w.Nav.RasterCircle(pos, 0.55f);
+            EnforceCap(w, builder.Squad, StructureKind.ArcPylon, Balance.MaxPylonsPerSquad);
+            Place(w, s);
+            return s;
+        }
+
         public static Structure SpawnField(World w, Unit builder, StructureKind kind, Vec2 pos)
         {
             var def = AbilityDefs.Get(kind == StructureKind.SpikeField ? AbilityId.SpikeField : AbilityId.RegenField);
+            float power = def.Power, life = def.Duration;
+            if (kind == StructureKind.SpikeField) life *= Earthworks(builder);
+            else power *= 1f + builder.PathPower(PathId.Warden);
             var s = new Structure
             {
                 Kind = kind,
@@ -110,9 +153,9 @@ namespace Kinforge.Sim
                 AreaRadius = def.Radius,
                 BaseMaxHp = 1f,
                 Hp = 1f,
-                Life = def.Duration,
-                MaxLife = def.Duration,
-                Power = def.Power,
+                Life = life,
+                MaxLife = life,
+                Power = power,
                 Type = def.Type,
                 BuiltAt = w.Time,
             };
@@ -208,6 +251,7 @@ namespace Kinforge.Sim
                 switch (s.Kind)
                 {
                     case StructureKind.BoltTurret:
+                    case StructureKind.ArcPylon:
                         UpdateTurret(w, s, dt);
                         break;
                     case StructureKind.MortarPit:
@@ -227,7 +271,7 @@ namespace Kinforge.Sim
 
         private static void UpdateTurret(World w, Structure s, float dt)
         {
-            s.AttackCooldown -= dt;
+            s.AttackCooldown -= w.Time < s.OverchargeUntil ? dt * 1.5f : dt;
             if (s.AttackCooldown > 0f) return;
             Unit target = null;
             var focus = s.OwnerSquad != null ? w.FindUnit(s.OwnerSquad.FocusTargetId != 0 ? s.OwnerSquad.FocusTargetId : s.OwnerSquad.AiFocusId) : null;
@@ -258,6 +302,14 @@ namespace Kinforge.Sim
             }
             s.TargetId = target.Id;
             s.Dir = (target.Pos - s.Pos).Normalized;
+            if (s.Kind == StructureKind.ArcPylon)
+            {
+                // The zap is instant; the arc chains to two more on its own (damage type effect).
+                w.Emit(SimEventType.ArcChain, s.Id, target.Id, target.Pos);
+                Combat.Deal(w, s, target, s.Power, DamageType.Arc, HitFlags.FromStructure);
+                s.AttackCooldown = 1.2f;
+                return;
+            }
             ProjectileSystem.Fire(w, s, s.OwnerUnitId, target, Vec2.Zero, false, s.Power, DamageType.Kinetic, 38f, s.Range, 2f,
                 ProjectileVisual.TurretBolt, HitFlags.FromStructure);
             s.AttackCooldown = 0.8f;
@@ -265,7 +317,7 @@ namespace Kinforge.Sim
 
         private static void UpdateMortar(World w, Structure s, float dt)
         {
-            s.AttackCooldown -= dt;
+            s.AttackCooldown -= w.Time < s.OverchargeUntil ? dt * 1.5f : dt;
             if (s.AttackCooldown > 0f) return;
             Unit best = null;
             int bestCount = 0;

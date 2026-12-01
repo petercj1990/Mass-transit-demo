@@ -319,7 +319,7 @@ namespace Kinforge.Sim.Tests
     public class EconomyTests
     {
         [Fact]
-        public void One_kin_band_and_the_war_hall_makes_it_stronger()
+        public void One_kin_band_and_the_war_hall_teaches_the_second_path_rank()
         {
             var w = World.Create(2);
             w.Stock.Add(ResourceKind.Scrap, 500f);
@@ -328,18 +328,19 @@ namespace Kinforge.Sim.Tests
             w.Stock.Add(ResourceKind.Hide, 500f);
             w.Stock.Add(ResourceKind.Ferrite, 500f);
             var tank = w.Squads[0].Member(Role.Tank);
-            float hp = tank.MaxHp, mana = tank.MaxMana, stamina = tank.MaxStamina;
+            float hp = tank.MaxHp;
+            PlayerUnits.SetLevel(tank, Balance.Rank2Level);
+            PlayerUnits.Learn(w, tank, AbilityId.IronHide, false);
+            w.Base.Essence = 100f;
+            Assert.Equal("needs War Hall level 2", w.Base.TrainBlock(w, tank, AbilityId.TitanForm));
             w.Issue(new PlayerOrder { Type = OrderType.Recruit });
             w.Issue(new PlayerOrder { Type = OrderType.UpgradeWarHall });
             w.Step();
-            Assert.False(w.Base.Recruiting);
             Assert.Single(w.Squads);
             Assert.Equal(2, w.Base.WarHallLevel);
-            Assert.Equal(2, tank.HallLevel);
-            Assert.Equal(hp * (1f + Balance.HallHealthPerLevel), tank.MaxHp, 2);
-            Assert.Equal(mana * (1f + Balance.HallResourcePerLevel), tank.MaxMana, 2);
-            Assert.Equal(stamina * (1f + Balance.HallResourcePerLevel), tank.MaxStamina, 2);
-            Assert.Equal(1f, tank.HpFraction, 2);
+            Assert.Null(w.Base.TrainBlock(w, tank, AbilityId.TitanForm));
+            // The War Hall no longer hands out stats: the tank's health only grew from its level and path.
+            Assert.Equal(hp * (1f + Balance.LevelHealth * (Balance.Rank2Level - 1)) * (1f + Balance.JuggernautHealth), tank.MaxHp, 1);
         }
 
         [Fact]

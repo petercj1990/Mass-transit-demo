@@ -42,6 +42,7 @@ namespace Kinforge.Sim
         public readonly List<Telegraph> Telegraphs = new List<Telegraph>();
         public readonly List<ResourceNode> Nodes = new List<ResourceNode>();
         public readonly List<CoreCache> Caches = new List<CoreCache>();
+        public readonly List<Remains> Remains = new List<Remains>();
         public readonly List<StaticProp> Props = new List<StaticProp>();
         public readonly List<Crater> Craters = new List<Crater>();
         public readonly List<Vec2> WreckSites = new List<Vec2>();
@@ -140,6 +141,15 @@ namespace Kinforge.Sim
             foreach (var n in Nodes)
             {
                 if (n.Id == id && !n.Removed) return n;
+            }
+            return null;
+        }
+
+        public Remains FindRemains(int id)
+        {
+            foreach (var r in Remains)
+            {
+                if (r.Id == id && !r.Removed) return r;
             }
             return null;
         }
@@ -283,6 +293,7 @@ namespace Kinforge.Sim
             StructureSystem.Update(this);
             StatusSystem.Update(this);
             UpdateTelegraphs();
+            Spoils.Update(this);
             Base?.Update(this);
             Director?.Update(this);
             Cleanup();
@@ -339,6 +350,7 @@ namespace Kinforge.Sim
             Projectiles.RemoveAll(p => p.Removed);
             Telegraphs.RemoveAll(t => t.Removed);
             Caches.RemoveAll(c => c.Removed);
+            Remains.RemoveAll(r => r.Removed);
             if (Alerts.Count > 60) Alerts.RemoveRange(0, Alerts.Count - 60);
             if (Reports.Count > 30) Reports.RemoveRange(0, Reports.Count - 30);
         }

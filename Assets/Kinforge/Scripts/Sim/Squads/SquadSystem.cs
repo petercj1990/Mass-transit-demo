@@ -140,6 +140,7 @@ namespace Kinforge.Sim
             }
             var report = sq.Fight.End(w, sq, wiped);
             sq.Fight = null;
+            foreach (var m in sq.Members) m.Combo = 0;
             sq.LastReport = report;
             w.Reports.Add(report);
             sq.FocusTargetId = sq.Task == SquadTask.Attack ? sq.FocusTargetId : 0;
@@ -379,12 +380,16 @@ namespace Kinforge.Sim
             return true;
         }
 
-        /// <summary>Anyone inside the base drops their load, hands kin-cores to the Cradle and banks Doctrine XP.</summary>
+        /// <summary>
+        /// Anyone inside the base drops their load, hands kin-cores to the Cradle and banks Doctrine XP;
+        /// the kin-band's pack goes into the stash and its essence into the War Hall.
+        /// </summary>
         private static void DepositAtBase(World w, Squad sq)
         {
             foreach (var m in sq.Members)
             {
                 if (!m.IsActive || !w.InBase(m.Pos)) continue;
+                if (sq.Pack.Count > 0 || sq.Essence > 0f) Spoils.Bank(w, sq);
                 if (m.Carry != null && m.Carry.Total > 0.01f)
                 {
                     float amount = m.Carry.Total;
@@ -406,6 +411,7 @@ namespace Kinforge.Sim
             sq.Task = SquadTask.Idle;
             sq.InCombat = false;
             if (sq.Stance == CommandType.Rest || sq.Stance == CommandType.FallBack) sq.Stance = sq.PrevStance == CommandType.Rest || sq.PrevStance == CommandType.FallBack ? CommandType.DefensiveFormation : sq.PrevStance;
+            Spoils.Bank(w, sq);
             foreach (var m in sq.Members)
             {
                 if (m.Life != LifeState.Active) continue;

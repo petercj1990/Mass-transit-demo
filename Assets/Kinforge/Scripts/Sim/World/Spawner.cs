@@ -18,6 +18,7 @@ namespace Kinforge.Sim
                 Facing = w.Rng.Range(-KMath.Pi, KMath.Pi),
                 HeightOffset = def.Flying ? 1.4f : 0f,
                 SpawnedAt = w.Time,
+                Might = g != null && !g.IsBossGroup && g.Tier > 1 ? 1f + Balance.CampTierMight * (System.Math.Min(g.Tier, 4) - 1) : 1f,
             };
             u.Abilities = new AbilitySlot[def.Kit.Length];
             for (int i = 0; i < def.Kit.Length; i++)

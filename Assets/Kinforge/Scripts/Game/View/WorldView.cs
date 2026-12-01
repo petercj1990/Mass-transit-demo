@@ -22,6 +22,7 @@ namespace Kinforge.Game
         private readonly Dictionary<int, StructureView> _structures = new Dictionary<int, StructureView>();
         private readonly Dictionary<int, GameObject> _nodes = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, GameObject> _caches = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, GameObject> _remains = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, GameObject> _projectiles = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, TelegraphView> _telegraphs = new Dictionary<int, TelegraphView>();
         private readonly Dictionary<int, LineRenderer> _beams = new Dictionary<int, LineRenderer>();
@@ -59,6 +60,7 @@ namespace Kinforge.Game
             SyncStructures(dt);
             SyncNodes();
             SyncCaches();
+            SyncRemains();
             SyncProjectiles(alpha);
             SyncTelegraphs();
             SyncTitanShadows();
@@ -134,6 +136,19 @@ namespace Kinforge.Game
                 if (!_caches.ContainsKey(c.Id)) _caches[c.Id] = ModelFactory.BuildCache(c, _w, _nodeRoot);
             }
             Prune(_caches, go => Object.Destroy(go));
+        }
+
+        /// <summary>Fallen enemies' remains: a dark mound with a glint if it dropped gear.</summary>
+        private void SyncRemains()
+        {
+            _seen.Clear();
+            foreach (var r in _w.Remains)
+            {
+                if (r.Removed) continue;
+                _seen.Add(r.Id);
+                if (!_remains.ContainsKey(r.Id)) _remains[r.Id] = ModelFactory.BuildRemains(r, _w, _nodeRoot);
+            }
+            Prune(_remains, go => Object.Destroy(go));
         }
 
         private void SyncProjectiles(float alpha)
@@ -349,7 +364,12 @@ namespace Kinforge.Game
         {
             var u = _w.FindUnitAny(id);
             var v = UnitViewFor(id);
-            if (u == null || v == null) return Vector3.zero;
+            if (u == null || v == null)
+            {
+                // Arc pylons zap from their tip.
+                var s = _w.FindStructure(id);
+                return s != null ? ToUnity.Ground(_w, s.Pos, 1.8f) : Vector3.zero;
+            }
             return v.Position + Vector3.up * (v.VisualHeight * liftFrac);
         }
 
@@ -451,7 +471,80 @@ namespace Kinforge.Game
                         case AbilityId.Pounce:
                             Vfx.Debris(p, Palette.Earth, 4, 3f);
                             break;
+                        case AbilityId.BulwarkBarrier:
+                        case AbilityId.AegisLink:
+                        case AbilityId.Ward:
+                            Vfx.Ring(p, new Color(0.7f, 0.88f, 1f, 0.85f), Mathf.Max(1.5f, Mathf.Min(e.Value, 4f)), 0.45f);
+                            break;
+                        case AbilityId.IronHide:
+                            Vfx.Ring(p, new Color(0.85f, 0.75f, 0.5f, 0.9f), 1.6f, 0.5f);
+                            break;
+                        case AbilityId.Surge:
+                        case AbilityId.SanctuaryPulse:
+                        case AbilityId.Renewal:
+                            Vfx.Ring(p, new Color(0.35f, 1f, 0.55f, 0.75f), Mathf.Max(1.5f, e.Value), 0.5f);
+                            break;
+                        case AbilityId.Eviscerate:
+                        case AbilityId.SkullCrack:
+                            Vfx.Burst(p + Vector3.up, new Color(1f, 0.85f, 0.4f, 0.9f), 1.2f + 0.2f * e.Value, 0.3f);
+                            break;
+                        case AbilityId.BladeFlurry:
+                            Vfx.Ring(p, new Color(1f, 0.85f, 0.4f, 0.8f), 1.4f, 0.4f);
+                            break;
+                        case AbilityId.HamstringSweep:
+                        case AbilityId.ScatterShot:
+                            Vfx.Ring(p, new Color(1f, 1f, 1f, 0.55f), Mathf.Max(2f, e.Value * 0.5f), 0.3f);
+                            break;
+                        case AbilityId.CorrosiveRound:
+                        case AbilityId.Contagion:
+                            Vfx.Burst(p + Vector3.up * 0.5f, new Color(0.55f, 0.9f, 0.25f, 0.6f), Mathf.Max(1f, e.Value * 1.4f), 0.6f);
+                            Vfx.Ring(p, new Color(0.55f, 0.9f, 0.25f, 0.6f), Mathf.Max(1f, e.Value), 0.8f);
+                            break;
+                        case AbilityId.TremorCharge:
+                        case AbilityId.EarthenBastion:
+                            Vfx.Debris(p, Palette.Earth, 10, 6f);
+                            break;
+                        case AbilityId.Overcharge:
+                            Vfx.Ring(p, new Color(0.6f, 0.75f, 1f, 0.8f), e.Value, 0.5f);
+                            break;
                     }
+                    break;
+                }
+
+                case SimEventType.Shielded:
+                {
+                    var to = UnitPos(e.B, 0.6f);
+                    if (to == Vector3.zero) break;
+                    Vfx.Burst(to, new Color(0.7f, 0.88f, 1f, 0.5f), 1.1f, 0.35f);
+                    if (e.Value >= 5f) hud.Float(to + Vector3.up * 0.9f, "+" + Mathf.RoundToInt(e.Value) + " shield", new Color(0.72f, 0.9f, 1f), 0.8f);
+                    break;
+                }
+                case SimEventType.Absorbed:
+                {
+                    if (e.Value < 4f) break;
+                    var to = UnitPos(e.B, 0.7f);
+                    if (to != Vector3.zero) hud.Float(to + Vector3.up * 0.5f, "absorbed " + Mathf.RoundToInt(e.Value), new Color(0.72f, 0.9f, 1f), 0.7f);
+                    break;
+                }
+                case SimEventType.Combo:
+                {
+                    var p = UnitPos(e.B, 0.9f);
+                    if (p != Vector3.zero) hud.Float(p + Vector3.up * 1.2f, $"EVISCERATE x{Mathf.RoundToInt(e.Value)}", new Color(1f, 0.82f, 0.3f), 1.1f);
+                    break;
+                }
+                case SimEventType.LevelUp:
+                {
+                    var p = UnitPos(e.A, 1.2f);
+                    if (p == Vector3.zero) break;
+                    Vfx.Ring(At(e, 0.2f), new Color(0.78f, 0.62f, 1f, 0.9f), 2.2f, 0.8f);
+                    hud.Float(p + Vector3.up * 0.5f, "LEVEL " + Mathf.RoundToInt(e.Value), new Color(0.82f, 0.68f, 1f), 1.2f);
+                    break;
+                }
+                case SimEventType.SpoilsTaken:
+                {
+                    var c = (SpoilsChoice)Mathf.RoundToInt(e.Value) == SpoilsChoice.Essence ? new Color(0.78f, 0.62f, 1f, 0.8f)
+                        : (SpoilsChoice)Mathf.RoundToInt(e.Value) == SpoilsChoice.Loot ? new Color(1f, 0.8f, 0.35f, 0.8f) : new Color(0.8f, 0.7f, 0.55f, 0.7f);
+                    Vfx.Burst(At(e, 0.5f), c, 1f, 0.4f);
                     break;
                 }
 
@@ -521,7 +614,12 @@ namespace Kinforge.Game
                     break;
                 }
                 case SimEventType.Deposit:
-                    if (e.Value >= 1f) hud.Float(At(e, 2.4f), $"+{e.Value:0} stored", new Color(0.85f, 0.85f, 0.7f), 0.75f);
+                    if (e.Value >= 1f)
+                    {
+                        // A = 0: the kin-band's carried essence banked at the War Hall.
+                        if (e.A == 0) hud.Float(At(e, 3f), $"+{e.Value:0} essence banked", new Color(0.82f, 0.68f, 1f), 0.85f);
+                        else hud.Float(At(e, 2.4f), $"+{e.Value:0} stored", new Color(0.85f, 0.85f, 0.7f), 0.75f);
+                    }
                     break;
                 case SimEventType.StructureDestroyed:
                     if (Seen(e.Pos)) Vfx.Debris(At(e, 0.8f), Palette.Earth, 10, 6f);
@@ -614,9 +712,9 @@ namespace Kinforge.Game
                     {
                         UnitViewFor(e.A)?.OnTitanUnlocked();
                         Vfx.Ring(At(e, 0.2f), new Color(1f, 0.62f, 0.15f, 0.95f), 3f, 0.9f);
-                        hud.Float(p + Vector3.up * 0.4f, "TITAN FORM UNLOCKED", Palette.KinMark, 1.25f);
+                        hud.Float(p + Vector3.up * 0.4f, "TITAN FORM LEARNED", Palette.KinMark, 1.25f);
                     }
-                    else hud.Float(p + Vector3.up * 0.4f, AbilityDefs.Get(e.Ability).Name + " unlocked", Palette.KinMark, 1f);
+                    else hud.Float(p + Vector3.up * 0.4f, AbilityDefs.Get(e.Ability).Name + " learned", Palette.KinMark, 1f);
                     break;
                 }
                 case SimEventType.Victory:

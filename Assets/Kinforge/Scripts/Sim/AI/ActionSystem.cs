@@ -278,6 +278,7 @@ namespace Kinforge.Sim
             u.Action = UnitAction.None;
             float slow = u.IsPlayer ? 1f + Balance.LoadAttackPenalty * u.LoadFraction : 1f;
             if (u.IsPlayer && u.Exhausted) slow *= Balance.ExhaustedAttackMul;
+            if (u.HasteTime > 0f) slow *= 1f - AbilityDefs.Get(AbilityId.BladeFlurry).Power;
             u.AttackCooldown = ad.Cooldown * slow;
             u.SpendStamina(ad.StaminaCost, w.Time);
             u.LastAttackTime = w.Time;
@@ -291,7 +292,11 @@ namespace Kinforge.Sim
             if (ad.IsMelee)
             {
                 if (Vec2.Distance(u.Pos, target.Pos) <= u.ReachTo(target, ad.Range) + 0.6f)
+                {
                     Combat.Deal(w, u, target, dmg, ad.Type, HitFlags.Melee);
+                    // Reavers bank a combo point per hit (two under Blade Flurry) to spend on a finisher.
+                    if (u.Spec == PathId.Reaver) AddCombo(u, u.HasteTime > 0f ? 2 : 1);
+                }
                 else
                     w.Emit(SimEventType.Miss, u.Id, target.Id, target.Pos);
             }
@@ -301,6 +306,8 @@ namespace Kinforge.Sim
                     ad.ProjectileSpeed, ad.Range, ad.SpreadDeg, VisualFor(u), HitFlags.None);
             }
         }
+
+        public static void AddCombo(Unit u, int n) => u.Combo = Math.Min(Balance.MaxCombo, u.Combo + n);
 
         private static ProjectileVisual VisualFor(Unit u)
         {
@@ -423,11 +430,13 @@ namespace Kinforge.Sim
                     }
                     float rate = def.Power;
                     if (u.ActionAbility == AbilityId.WeldBeam && t.Kind == UnitKind.Rustmaw && w.Boss != null) rate = w.Boss.WeldRate;
+                    if (u.ActionAbility == AbilityId.MendBeam) rate *= 1f + u.PathPower(PathId.Lifebinder);
                     u.ActionAccum += Combat.Heal(w, u.IsPlayer ? u : null, t, rate * dt, false);
                     if (end && u.ActionAccum >= 1f) w.Emit(SimEventType.Heal, u.Id, t.Id, t.Pos, u.ActionAccum);
                     break;
                 }
                 case AbilityId.Stabilize:
+                case AbilityId.FieldDressing:
                 {
                     var t = w.FindUnitAny(u.ActionTargetId);
                     if (t == null || t.Life != LifeState.Downed || Vec2.Distance(u.Pos, t.Pos) > def.Range + 1.5f)
@@ -435,7 +444,11 @@ namespace Kinforge.Sim
                         end = true;
                         break;
                     }
-                    if (end) Combat.Revive(w, t, Balance.StabilizeHpFraction, u);
+                    if (end)
+                    {
+                        float hp = u.ActionAbility == AbilityId.Stabilize ? Balance.StabilizeHpFraction : Math.Min(0.5f, 0.25f * u.ToolPower);
+                        Combat.Revive(w, t, hp, u);
+                    }
                     break;
                 }
                 case AbilityId.BurstVolley:

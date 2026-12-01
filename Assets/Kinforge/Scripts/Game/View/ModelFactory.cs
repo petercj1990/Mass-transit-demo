@@ -361,6 +361,24 @@ namespace Kinforge.Game
             return go;
         }
 
+        public static GameObject BuildRemains(Remains r, World w, Transform parent)
+        {
+            var go = new GameObject("Remains");
+            go.transform.SetParent(parent, false);
+            go.transform.position = ToUnity.Ground(w, r.Pos);
+            float size = r.Kind == UnitKind.Rustmaw ? 2.6f : r.Kind == UnitKind.Rockback ? 1.2f : 0.8f;
+            Prim.Ball(go.transform, new Vector3(0f, 0.12f, 0f), new Vector3(size * 1.3f, size * 0.35f, size), Mats.Lit(new Color(0.2f, 0.17f, 0.15f), 0.1f, 0.2f));
+            // Essence wisp, and a glint in the item's tier colour if it dropped gear.
+            Prim.Ball(go.transform, new Vector3(0f, 0.5f + size * 0.2f, 0f), Vector3.one * 0.16f, Mats.Glow(new Color(0.78f, 0.62f, 1f), 2.2f), default, false);
+            if (r.Item != null)
+            {
+                Color c = r.Item.Tier >= 3 ? new Color(1f, 0.55f, 0.2f) : r.Item.Tier == 2 ? new Color(1f, 0.78f, 0.4f) : new Color(0.85f, 0.85f, 0.8f);
+                Prim.Box(go.transform, new Vector3(size * 0.35f, 0.3f, 0f), new Vector3(0.22f, 0.22f, 0.22f), Mats.Glow(c, 2.5f), new Vector3(45f, 30f, 45f), false);
+                Prim.Tube(go.transform, new Vector3(size * 0.35f, 3f, 0f), new Vector3(0.12f, 3f, 0.12f), Mats.Transparent(new Color(c.r, c.g, c.b, 0.22f)), default, false);
+            }
+            return go;
+        }
+
         public static GameObject BuildCache(CoreCache c, World w, Transform parent)
         {
             var go = new GameObject("Kin-core cache");
@@ -411,6 +429,14 @@ namespace Kinforge.Game
                     Prim.Box(head, Vector3.zero, new Vector3(0.55f, 0.38f, 0.62f), alloy);
                     Prim.Tube(head, new Vector3(0f, 0.02f, 0.6f), new Vector3(0.09f, 0.4f, 0.09f), dark, new Vector3(90f, 0f, 0f));
                     Prim.Ball(head, new Vector3(0f, 0.22f, 0.1f), Vector3.one * 0.12f, Mats.Glow(Palette.KinMark, 2f), default, false);
+                    break;
+                }
+                case StructureKind.ArcPylon:
+                {
+                    Prim.Tube(t, new Vector3(0f, 0.15f, 0f), new Vector3(0.8f, 0.15f, 0.8f), dark);
+                    Prim.Tube(t, new Vector3(0f, 0.9f, 0f), new Vector3(0.18f, 0.8f, 0.18f), alloy);
+                    head = Prim.Node("Coil", t, new Vector3(0f, 1.8f, 0f));
+                    Prim.Ball(head, Vector3.zero, Vector3.one * 0.45f, Mats.Glow(new Color(0.55f, 0.7f, 1f), 3f), default, false);
                     break;
                 }
                 case StructureKind.MortarPit:

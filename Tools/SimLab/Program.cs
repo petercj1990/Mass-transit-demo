@@ -25,6 +25,7 @@ static class Program
         {
             case "smoke": Smoke(Arg(1, 1), Arg(2, 10)); break;
             case "fights": Fights(Arg(1, 30)); break;
+            case "builds": Builds(Arg(1, 20), Arg(2, 5), Arg(3, 1)); break;
             case "boss": Boss(Arg(1, 20), Arg(2, 3), Arg(3, 2)); break;
             case "learn": Learn(Arg(1, 12)); break;
             case "bosstrace": BossTrace(Arg(1, 500), Arg(2, 2), Arg(3, 2), Arg(4, 1) != 0); break;
@@ -124,7 +125,8 @@ static class Program
         var w = Scenarios.Blank(seed);
         w.TitanEnabled = Program.TitanOn;
         var sq = Scenarios.AddSquad(w, new Vec2(40f, 40f), tier, stance, gear);
-        Scenarios.AddPack(w, new Vec2(40f, 62f), enemies);
+        BuildLab(w, sq);
+        Scenarios.AddPack(w, new Vec2(40f, 62f), CampTier, enemies);
         // Walk the squad into the camp.
         w.Issue(new PlayerOrder { Type = OrderType.Move, Pos = new Vec2(40f, 54f), Squads = { sq.Id } });
         var res = new Result { Runs = 1 };
@@ -188,6 +190,33 @@ static class Program
                     for (int i = 0; i < runs; i++) agg.Add(RunFight(1000 + i, st, tier, s.kinds));
                     Console.WriteLine($"   {st,-19} {agg}");
                 }
+            }
+        }
+    }
+
+    /// <summary>Open-world camps under Defensive Formation, one build against another (Doctrine tier 2).</summary>
+    static void Builds(int runs, int level, int gear)
+    {
+        var builds = new[]
+        {
+            "Juggernaut,Lifebinder,Reaver,Barrage,Sapper",
+            "Bulwark,Warden,Breaker,Blight,Artificer",
+            "Juggernaut,Warden,Breaker,Barrage,Sapper",
+            "Bulwark,Lifebinder,Reaver,Blight,Artificer",
+        };
+        Console.WriteLine($"Builds vs camps: level {level}, gear {gear}, Doctrine tier 2, Defensive Formation, {runs} seeds");
+        foreach (var b in builds)
+        {
+            Environment.SetEnvironmentVariable("KF_PATHS", b);
+            Environment.SetEnvironmentVariable("KF_LEVEL", level.ToString());
+            Console.WriteLine(b);
+            foreach (var s in Setups.Skip(2))
+            {
+                var agg = new Result();
+                var results = new Result[runs];
+                System.Threading.Tasks.Parallel.For(0, runs, i => results[i] = RunFight(1000 + i, CommandType.DefensiveFormation, 2, s.kinds, gear));
+                foreach (var r in results) agg.Add(r);
+                Console.WriteLine($"   {s.name,-18} {agg}");
             }
         }
     }
@@ -511,8 +540,24 @@ static class Program
         public string FirstViolation;
     }
 
-    /// <summary>War Hall level for lab raids (KF_HALL, default 1).</summary>
-    static int Hall => int.TryParse(Environment.GetEnvironmentVariable("KF_HALL"), out int h) ? h : 1;
+    /// <summary>Field level of lab raiders (KF_LEVEL, default 1: kit and Doctrine only).</summary>
+    static int Level => int.TryParse(Environment.GetEnvironmentVariable("KF_LEVEL"), out int h) ? h : 1;
+
+    /// <summary>Paths for lab raiders (KF_PATHS, e.g. "Bulwark,Warden"); unnamed classes use their default.</summary>
+    static PathId[] LabPaths()
+    {
+        var s = Environment.GetEnvironmentVariable("KF_PATHS");
+        if (string.IsNullOrEmpty(s)) return new PathId[0];
+        return s.Split(',').Select(x => Enum.Parse<PathId>(x.Trim(), true)).ToArray();
+    }
+
+    /// <summary>Camp tier for lab fights (KF_CAMP_TIER, default 1): deeper camps are tougher.</summary>
+    static int CampTier => int.TryParse(Environment.GetEnvironmentVariable("KF_CAMP_TIER"), out int h) ? h : 1;
+
+    static void BuildLab(World w, Squad q)
+    {
+        if (Level > 1) Scenarios.Build(w, q, Level, LabPaths());
+    }
 
     /// <summary>Per-tick resource and survival diagnostics for a raid.</summary>
     static void Track(TitanStats st, World w, Squad[] squads)
@@ -551,7 +596,7 @@ static class Program
         var b = tierB >= 0 ? Scenarios.AddSquad(w, w.ArenaCenter + new Vec2(6f, -30f), tierB, CommandType.DefensiveFormation, gear) : null;
         var squads = b != null ? new[] { a, b } : new[] { a };
         var ids = squads.Select(q => q.Id).ToList();
-        foreach (var q in squads) PlayerBase.ApplyHallLevel(q, Hall);
+        foreach (var q in squads) BuildLab(w, q);
         w.Issue(new PlayerOrder { Type = OrderType.Move, Pos = w.ArenaCenter + new Vec2(0f, -12f) }.With(ids));
         int t = 0;
         CommandType last = CommandType.DefensiveFormation;
@@ -626,7 +671,8 @@ static class Program
             foreach (var m in sq.Members)
             {
                 m.Doctrine.Banked[(int)CommandType.DefensiveFormation] = Balance.DoctrineTierXp[tier];
-                while (PlayerUnits.RefreshAbilitySlots(m) != null) { }
+                if (tier >= 2) PlayerUnits.Learn(w, m, ClassDefs.Shared(m.Role), false);
+                if (tier >= 3 && m.Role == Role.Tank) PlayerUnits.Learn(w, m, AbilityId.TitanForm, false);
             }
             return sq;
         }
@@ -635,7 +681,7 @@ static class Program
         // The world's own starting kin-band stays home; these are the raiders.
         var squads = b != null ? new[] { a, b } : new[] { a };
         var ids = squads.Select(q => q.Id).ToList();
-        foreach (var q in squads) PlayerBase.ApplyHallLevel(q, Hall);
+        foreach (var q in squads) BuildLab(w, q);
         w.Issue(new PlayerOrder { Type = OrderType.Move, Pos = w.ArenaCenter + outward * 10f }.With(ids));
         int t = 0;
         bool started = false;

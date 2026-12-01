@@ -472,6 +472,7 @@ namespace Kinforge.Game
             if (Keys.Down(KeyCode.K)) IssueSimple(OrderType.Stop);
             if (Keys.Down(KeyCode.Tab)) CycleInspect(Keys.Shift ? -1 : 1);
             if (Keys.Down(KeyCode.M)) hud.ToggleMap();
+            if (Keys.Down(KeyCode.I)) hud.ToggleGear();
 
             if (Keys.Down(KeyCode.F1)) hud.ToggleHelp();
             if (Keys.Down(KeyCode.F2)) hud.ToggleBase();
@@ -481,9 +482,9 @@ namespace Kinforge.Game
             // Playtest helpers
             if (Keys.Down(KeyCode.F7) && Sel.Squads.Count > 0)
             {
-                // Playtest drill: the kin-band jumps to Doctrine tier 3 (opens the Shieldbearer's Titan Form).
+                // Playtest drill: Doctrine tier 3, level 6 and default paths trained (the Shieldbearer gets Titan Form).
                 // Sent as an order so its unlock events reach the view on the next tick.
-                var drill = new PlayerOrder { Type = OrderType.DebugDrill, Arg = Balance.FourthAbilityTier };
+                var drill = new PlayerOrder { Type = OrderType.DebugDrill, Arg = 3 };
                 drill.Squads.AddRange(Sel.Squads);
                 W.Issue(drill);
             }
@@ -496,21 +497,28 @@ namespace Kinforge.Game
         {
             var hud = _game.Hud;
             bool any = false;
+            // After a fight the spoils panel takes the face buttons: A loot, X scrap, Y essence, d-pad picks a body.
+            bool spoils = hud.SpoilsOpen;
             if (Keys.PadDown(Keys.PadLB)) { CycleStrategy(-1); any = true; }
             if (Keys.PadDown(Keys.PadRB)) { CycleStrategy(1); any = true; }
-            if (Keys.PadDown(Keys.PadA)) { Interact(); any = true; }
-            if (Keys.PadDown(Keys.PadX)) { FocusAhead(); any = true; }
-            if (Keys.PadDown(Keys.PadY)) { IssueSimple(OrderType.ReturnToBase); any = true; }
+            if (Keys.PadDown(Keys.PadA)) { if (spoils) hud.SpoilsTake(SpoilsChoice.Loot); else Interact(); any = true; }
+            if (Keys.PadDown(Keys.PadX)) { if (spoils) hud.SpoilsTake(SpoilsChoice.Scrap); else FocusAhead(); any = true; }
+            if (Keys.PadDown(Keys.PadY)) { if (spoils) hud.SpoilsTake(SpoilsChoice.Essence); else IssueSimple(OrderType.ReturnToBase); any = true; }
             if (Keys.PadDown(Keys.PadB)) { IssueCommand(CommandType.FallBack); any = true; }
             if (Keys.PadDown(Keys.PadLStick)) { IssueCommand(CommandType.Rest); any = true; }
-            if (Keys.PadDown(Keys.PadBack)) { hud.ToggleBase(); any = true; }
+            if (Keys.PadDown(Keys.PadBack)) { hud.ToggleGear(); any = true; }
             if (Keys.PadDown(Keys.PadStart)) { hud.ToggleHelp(); any = true; }
 
-            // D-pad (an axis pair in the classic Input Manager): left/right picks a Vhorn to inspect, up/down zooms.
+            // D-pad (an axis pair in the classic Input Manager): left/right picks a Vhorn to inspect, up/down zooms
+            // (or picks a body while the spoils panel is up).
             int dx = Mathf.RoundToInt(Keys.Axis("KF DPad X"));
             int dy = Mathf.RoundToInt(Keys.Axis("KF DPad Y"));
             if (dx != 0 && dx != _dpadX) { CycleInspect(dx); any = true; }
-            if (dy != 0) _game.Rig.Zoom(dy * dt * 6f);
+            if (spoils)
+            {
+                if (dy != 0 && dy != _dpadY) { hud.SpoilsMove(-dy); any = true; }
+            }
+            else if (dy != 0) _game.Rig.Zoom(dy * dt * 6f);
             _dpadX = dx;
             _dpadY = dy;
             if (any) UsingPad = true;

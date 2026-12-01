@@ -121,7 +121,8 @@ namespace Kinforge.Sim.Tests
             {
                 var w = Scenarios.BossArena(seed);
                 var sq = Scenarios.AddSquad(w, w.ArenaCenter + new Vec2(0f, -30f), 3, CommandType.DefensiveFormation, gear);
-                PlayerBase.ApplyHallLevel(sq, Balance.MaxWarHallLevel);
+                // A level 7 kin-band built for the boss: shields, burst heals, combo burst, acid and constructs.
+                Scenarios.Build(w, sq, 7, PathId.Bulwark, PathId.Lifebinder, PathId.Reaver, PathId.Blight, PathId.Artificer);
                 w.Issue(new PlayerOrder { Type = OrderType.Move, Pos = w.ArenaCenter + new Vec2(0f, -12f), Squads = { sq.Id } });
                 for (int t = 0; t < 20 * 400 && !w.Victory && !sq.Wiped; t++) w.Step();
                 return w.Victory;
@@ -129,7 +130,7 @@ namespace Kinforge.Sim.Tests
             var seeds = Enumerable.Range(500, 6).ToArray();
             int geared = seeds.AsParallel().Count(s => Raid(s, 2));
             int scrap = seeds.AsParallel().Count(s => Raid(s, 1));
-            Assert.True(geared >= 3, $"ferrite-geared kin-band won {geared}/6");
+            Assert.True(geared >= 5, $"ferrite-geared kin-band won {geared}/6");
             Assert.True(scrap <= 1, $"scrap-geared kin-band won {scrap}/6");
         }
 

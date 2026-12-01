@@ -20,8 +20,24 @@ namespace Kinforge.Sim
                 case OrderType.CraftWeapons:
                 case OrderType.CraftArmor:
                 case OrderType.CraftSigil:
+                case OrderType.CraftTool:
                 case OrderType.RecallCores:
+                case OrderType.TrainAbility:
+                case OrderType.ForgetPath:
+                case OrderType.SalvageItem:
                     w.Base?.HandleOrder(w, o);
+                    return;
+                case OrderType.TakeSpoils:
+                {
+                    var sq = o.Squads.Count > 0 ? w.FindSquad(o.Squads[0]) : (w.Squads.Count > 0 ? w.Squads[0] : null);
+                    Spoils.Take(w, sq, w.FindRemains(o.TargetId), (SpoilsChoice)o.Arg);
+                    return;
+                }
+                case OrderType.EquipItem:
+                    EquipItem(w, w.FindUnitAny(o.Arg), o.TargetId);
+                    return;
+                case OrderType.UnequipItem:
+                    UnequipItem(w, w.FindUnitAny(o.TargetId), (GearSlot)o.Arg);
                     return;
                 case OrderType.Steer:
                     foreach (int id in o.Squads)
@@ -133,6 +149,60 @@ namespace Kinforge.Sim
                     SetStance(w, sq, o.Command);
                     break;
             }
+        }
+
+        /// <summary>At home the stash is in reach; in the field only the pack is.</summary>
+        public static bool AtHome(World w, Squad sq) => sq != null && (sq.Garrisoned || (sq.ActiveCount > 0 && w.InBase(sq.Centroid)));
+
+        private static void EquipItem(World w, Unit u, int itemId)
+        {
+            var sq = u?.Squad;
+            if (sq == null || !u.IsPlayer || u.Life == LifeState.Dead) return;
+            if (sq.InCombat)
+            {
+                w.Alert("No changing gear mid-fight.", 1);
+                return;
+            }
+            bool home = AtHome(w, sq);
+            var it = sq.Pack.Find(i => i.Id == itemId);
+            var from = sq.Pack;
+            if (it == null && home && w.Base != null)
+            {
+                it = w.Base.Stash.Find(i => i.Id == itemId);
+                from = w.Base.Stash;
+            }
+            if (it == null)
+            {
+                w.Alert("That piece is in the stash at home.", 1);
+                return;
+            }
+            if (!it.Fits(u))
+            {
+                w.Alert($"{it.Name} is {Items.RoleTag(it)} gear; {u.Name} is a {u.Def.Name}.", 1);
+                return;
+            }
+            from.Remove(it);
+            var old = PlayerUnits.Equip(u, it);
+            if (old != null) (home && w.Base != null ? w.Base.Stash : sq.Pack).Add(old);
+        }
+
+        private static void UnequipItem(World w, Unit u, GearSlot slot)
+        {
+            var sq = u?.Squad;
+            if (sq == null || u.Gear[(int)slot] == null) return;
+            if (sq.InCombat)
+            {
+                w.Alert("No changing gear mid-fight.", 1);
+                return;
+            }
+            bool home = AtHome(w, sq) && w.Base != null;
+            if (!home && sq.Pack.Count >= Balance.PackSize)
+            {
+                w.Alert($"The pack is full ({Balance.PackSize} items).", 1);
+                return;
+            }
+            var old = PlayerUnits.Unequip(u, slot);
+            (home ? w.Base.Stash : sq.Pack).Add(old);
         }
 
         internal static void LeaveSpecialStances(Squad sq)

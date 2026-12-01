@@ -27,7 +27,6 @@ namespace Kinforge.Game
         private float H => Screen.height / _scale;
 
         private bool _showHelp = true;
-        private bool _showBase;
         private bool _showLog;
         private bool _victoryDismissed;
         private bool _showObjectives = true;
@@ -59,20 +58,14 @@ namespace Kinforge.Game
         }
 
         public void ToggleHelp() => _showHelp = !_showHelp;
-        public void ToggleBase() => _showBase = !_showBase;
         public void ToggleLog() => _showLog = !_showLog;
         public void ToggleMap() => _showMap = !_showMap;
-
-        public void OpenBase(BuildingKind k)
-        {
-            _showBase = true;
-        }
 
         public void Escape()
         {
             if (_showHelp) _showHelp = false;
             else if (_showMap) _showMap = false;
-            else if (_showBase) _showBase = false;
+            else if (_showKin) _showKin = false;
             else if (_showLog) _showLog = false;
             else _g.Selection.InspectUnitId = 0;
         }
@@ -235,12 +228,14 @@ namespace Kinforge.Game
             DrawObjectives(w);
             DrawInspect(w);
             DrawReportToast(w);
-            if (_showBase) DrawBasePanel(w);
+            DrawSpoils(w);
+            if (_showKin) DrawKinWindow(w);
             if (_showLog) DrawLog(w);
             if (_showMap) DrawWorldMap(w);
             if (_showHelp) DrawHelp();
             if (w.Victory && !_victoryDismissed) DrawVictory(w);
             DrawTooltip(w);
+            DrawPanelTip();
         }
 
         private void DrawWorldOverlays(World w)
@@ -314,8 +309,8 @@ namespace Kinforge.Game
                 GUI.Label(new Rect(x + 14, 5, 110, 20), $"{Stockpile.Name(k)} <b>{w.Stock.Whole(k)}</b>", _small);
                 x += k == ResourceKind.Alloy ? 125 : (k == ResourceKind.Stone || k == ResourceKind.Fiber ? 118 : 92);
             }
-            int hall = w.Base != null ? w.Base.WarHallLevel : 1;
-            string right = $"War Hall {hall}    {Clock(w.Time)}    seed {_g.Seed}";
+            float essence = w.Base != null ? w.Base.Essence : 0f;
+            string right = $"<color=#c8a8ff>essence {essence:0}</color>    {Clock(w.Time)}    seed {_g.Seed}";
             if (_g.SimSpeed > 1f) right += $"    <color=#ffcc55>speed x{_g.SimSpeed:0} (F9)</color>";
             if (w.RevealMap) right += "    <color=#ffcc55>map revealed (F11)</color>";
             GUI.Label(new Rect(W - 520, 5, 510, 20), right, _smallRight);

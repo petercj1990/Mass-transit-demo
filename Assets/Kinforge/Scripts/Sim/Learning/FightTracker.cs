@@ -10,6 +10,7 @@ namespace Kinforge.Sim
         public float DamageDealt;
         public float DamageTaken;
         public float HealingDone;
+        public float ShieldSoaked;
         public float StructureAbsorbed;
         public float CcSeconds;
         public float ThreatHeld;
@@ -72,6 +73,8 @@ namespace Kinforge.Sim
         public float EnemyTargetTime;
         public bool UsedFallBack;
         public bool BossKilled;
+        /// <summary>Field XP from this fight's kills, shared at the end by everyone still standing.</summary>
+        public float FieldXp;
         private EnemyFamily _dominant = EnemyFamily.None;
 
         public EnemyFamily DominantFamily => _dominant;
@@ -198,6 +201,7 @@ namespace Kinforge.Sim
             float duration = Math.Max(3f, w.Time - StartTime);
             int kills = 0;
             int alive = 0;
+            float fieldXp = FieldXp;
             foreach (int id in EnemyIds)
             {
                 var e = w.FindUnitAny(id);
@@ -250,16 +254,17 @@ namespace Kinforge.Sim
 
                 if (xpSum > 0f) report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = $"+{xpSum:0} Doctrine XP", Kind = 0 });
                 foreach (var t in tierUps) report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = "reached " + t, Kind = 1 });
-                for (var slot = PlayerUnits.RefreshAbilitySlots(m); slot != null; slot = PlayerUnits.RefreshAbilitySlots(m))
+
+                // Field levels: everyone who saw the fight through shares the XP of every kill.
+                if (m.Life != LifeState.Dead && fieldXp > 0f)
                 {
-                    var d = slot.Def;
-                    if (d.Id == AbilityId.TitanForm && !w.TitanEnabled) continue; // switched off: open it silently
-                    report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = $"unlocked {d.Name}", Kind = 1 });
-                    w.Emit(SimEventType.AbilityUnlocked, m.Id, 0, m.Pos, 0f, DamageType.Kinetic, d.Id);
-                    if (d.Id == AbilityId.TitanForm)
-                        w.Alert($"{m.Name}'s kin-core remembers the war-form! Titan Form unlocked: in hard fights {m.Name} grows into a living wall.", m.Pos, 3);
-                    else
-                        w.Alert($"{m.Name} unlocked {d.Name}!", m.Pos, 3);
+                    int before = m.Level;
+                    if (PlayerUnits.AddXp(w, m, fieldXp) > 0)
+                    {
+                        report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = $"reached level {m.Level}", Kind = 1 });
+                        string next = NewTraining(before, m);
+                        w.Alert(next != null ? $"{m.Name} reached level {m.Level}: {next} at the War Hall." : $"{m.Name} reached level {m.Level}.", m.Pos, 3);
+                    }
                 }
                 if (f.TitanGrows > 0) report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = "rose as a Titan" + Times(f.TitanGrows), Kind = 0 });
                 if (f.TitanClashes > 0) report.Lines.Add(new ReportLine { UnitId = m.Id, Who = m.Name, Text = "stopped Rustmaw's charge dead" + Times(f.TitanClashes), Kind = 0 });
@@ -286,6 +291,18 @@ namespace Kinforge.Sim
         }
 
         private static string Times(int n) => n > 1 ? $" x{n}" : "";
+
+        /// <summary>What a level-up opened for training, in words ("can train Iron Hide or Bulwark Barrier").</summary>
+        private static string NewTraining(int before, Unit m)
+        {
+            var names = new List<string>();
+            foreach (var o in ClassDefs.Options(m))
+            {
+                if (o.Level > before && o.Level <= m.Level) names.Add(AbilityDefs.Get(o.Ability).Name);
+            }
+            if (names.Count == 0) return null;
+            return "can train " + string.Join(" or ", names);
+        }
 
         private static string EnemySummary(Dictionary<UnitKind, int> names)
         {

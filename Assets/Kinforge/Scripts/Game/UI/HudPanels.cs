@@ -77,7 +77,12 @@ namespace Kinforge.Game
 
                 _tinyBold.normal.textColor = c;
                 GUI.Label(new Rect(r.x + 7, r.y + 2, 14, 16), RoleLetter(m.Role), _tinyBold);
-                GUI.Label(new Rect(r.x + 20, r.y + 1, 120, 18), m.Name, _small);
+                GUI.Label(new Rect(r.x + 20, r.y + 1, 120, 18), $"{m.Name} <size=9><color=#c8a8ff>L{m.Level}</color>{(m.Spec != PathId.None ? " <color=#9fd0ff>" + ClassDefs.Path(m.Spec).Name + "</color>" : "")}</size>", _small);
+                if (m.Spec == PathId.Reaver)
+                {
+                    for (int k = 0; k < Balance.MaxCombo; k++)
+                        Swatch(new Rect(r.x + 8 + k * 7, r.y + 46, 5, 3), k < m.Combo ? new Color(1f, 0.8f, 0.3f) : new Color(1f, 1f, 1f, 0.12f));
+                }
                 GUI.Label(new Rect(r.x + 112, r.y + 2, FrameW - 120, 16), StateTags(m), _tinyRightFrame);
 
                 float bx = r.x + 8, bw = FrameW - 16;
@@ -91,6 +96,9 @@ namespace Kinforge.Game
                     float hp = m.Life == LifeState.Active ? m.HpFraction : 0f;
                     Color hc = m.TitanTime > 0f ? new Color(1f, 0.68f, 0.25f) : m.Injured ? new Color(0.95f, 0.65f, 0.2f) : new Color(0.32f, 0.85f, 0.38f);
                     Swatch(new Rect(hpR.x, hpR.y, hpR.width * hp, hpR.height), hc);
+                    // Shields and wards: a pale bar over the top of the health bar.
+                    if (m.Shield > 0.5f && m.Life == LifeState.Active)
+                        Swatch(new Rect(hpR.x, hpR.y, hpR.width * Mathf.Clamp01(m.Shield / m.MaxHp), 3f), new Color(0.75f, 0.9f, 1f, 0.95f));
                     GUI.Label(new Rect(hpR.x, hpR.y - 3, hpR.width, 16), m.Life == LifeState.Active ? $"{m.Hp:0} / {m.HealCap:0}" : "", _tinyCenterWhite);
                 }
                 // Mana and stamina.
@@ -191,14 +199,18 @@ namespace Kinforge.Game
             if (GUI.Button(new Rect(r.x, r.y, r.width, 20), GUIContent.none, _hidden)) _showObjectives = false;
             GUI.Label(new Rect(r.x + 8, r.y + 3, 300, 18), "<b>Objective: clear the Craters</b>  <size=10>(click to hide)</size>", _small);
             var b = w.Base;
-            bool gear = false;
-            foreach (var sq in w.Squads) gear |= sq.WeaponTier > 1 || sq.ArmorTier > 1;
+            bool gear = false, trained = false;
+            foreach (var sq in w.Squads)
+            {
+                gear |= !PlayerBase.NeedsFerrite(sq, true) || !PlayerBase.NeedsFerrite(sq, false);
+                foreach (var m in sq.Members) trained |= m.Spec != PathId.None;
+            }
             var steps = new List<(bool done, string text)>
             {
-                (w.Reports.Count > 0, "Fight a camp; Doctrine grows with every fight"),
+                (w.Reports.Count > 0, "Fight a camp, then loot, scrap or absorb the bodies"),
                 (w.Stock[ResourceKind.Ferrite] >= 20f || w.Stock[ResourceKind.Alloy] > 0f, "Gather ferrite (crater beds) and haul it home"),
-                (gear, "Garrison at home: heal wounds, smelt alloy, craft gear"),
-                (b != null && b.WarHallLevel >= 2, "Upgrade the War Hall: drills make the kin-band stronger"),
+                (trained, "Level 3, then train a path at the War Hall with essence"),
+                (gear, "Garrison at home: heal wounds, smelt alloy, craft ferrite gear"),
                 (b != null && b.SigilCrafted, "Craft the Breach Sigil to open Breach Hold"),
                 (w.Victory, "Defeat Rustmaw (3 phases)"),
             };
@@ -236,7 +248,6 @@ namespace Kinforge.Game
             string state = u.Life == LifeState.Dead ? "<color=#ff5040>Dead</color> (kin-core " + u.Core + ")" :
                            u.Life == LifeState.Downed ? "<color=#ff7060>Downed</color>" :
                            u.Injured ? $"<color=#ffb040>Injured</color> (rest {u.RestProgress:0}/{Balance.RestSecondsToClearInjury:0}s)" : "Healthy";
-            string gear = $"{(u.WeaponTier > 1 ? "Ferrite" : "Scrap")} arms, {(u.ArmorTier > 1 ? "ferrite" : "scrap")} plate";
             GUI.Label(new Rect(x, y, cw, 18), $"{u.Hp:0}/{u.MaxHp:0} hp   armour {u.Armor:0}   {state}", _small);
             y += 16;
             string wound = u.Wound > 0.005f ? $"   <color=#d05050>wounds {u.Wound:P0}</color> (heal at home)" : "";
@@ -247,23 +258,52 @@ namespace Kinforge.Game
                 GUI.Label(new Rect(x, y, cw, 16), $"<color=#{Hex(Palette.KinMark)}>Titan Form</color>: +35% health, +{Balance.TitanArmor:0} armour, x{Balance.TitanThreatMul:0.#} threat, slower", _tiny);
                 y += 14;
             }
-            GUI.Label(new Rect(x, y, cw, 18), $"{gear}   fights {u.Fights}   kills {u.Kills}", _tiny);
-            y += 18;
+            string path = u.Spec != PathId.None ? $"<color=#9fd0ff>{ClassDefs.Path(u.Spec).Name}</color> path" : "<color=#999999>no path yet</color>";
+            GUI.Label(new Rect(x, y, 200, 16), $"Level <b>{u.Level}</b>  {path}", _tiny);
+            Bar(new Rect(x + 200, y + 6, 70, 4), u.LevelProgress, new Color(0.75f, 0.6f, 1f, 0.9f), new Color(0f, 0f, 0f, 0.5f));
+            GUI.Label(new Rect(x + 274, y, 50, 16), $"<size=9>{u.Xp:0} XP</size>", _tiny);
+            y += 14;
+            var gearText = new StringBuilder();
+            foreach (var it in u.Gear)
+            {
+                if (it == null) continue;
+                if (gearText.Length > 0) gearText.Append(", ");
+                gearText.Append($"<color=#{TierHex(it.Tier)}>{it.Name}</color>");
+            }
+            GUI.Label(new Rect(x, y, cw, 28), $"<size=10>{gearText}</size>", _wrapTiny);
+            y += 26;
+            string extra = "";
+            if (u.Shield > 0.5f) extra += $"<color=#a0d8ff>shield {u.Shield:0}</color>   ";
+            if (u.DrTime > 0f) extra += $"<color=#e0c080>Iron Hide {u.DrTime:0.0}s</color>   ";
+            if (u.Spec == PathId.Reaver) extra += $"<color=#ffd060>combo {u.Combo}/{Balance.MaxCombo}</color>   ";
+            GUI.Label(new Rect(x, y, cw, 16), $"{extra}fights {u.Fights}   kills {u.Kills}", _tiny);
+            y += 16;
 
             // Abilities
             GUI.Label(new Rect(x, y, cw, 18), "<b>Abilities</b> <size=10>(the unit decides when to use them)</size>", _small);
             y += 17;
             if (u.Abilities != null)
             {
-                for (int i = 0; i < u.Abilities.Length; i++)
+                foreach (var s in u.Abilities)
                 {
-                    var s = u.Abilities[i];
-                    string txt = !s.Unlocked ? $"<color=#777777>{s.Def.Name}: unlocks at Doctrine tier {PlayerUnits.SlotUnlockTier(i)} (any command)</color>"
-                        : s.Def.Id == AbilityId.TitanForm && u.TitanTime > 0f ? $"{s.Def.Name} <color=#ffb040>ACTIVE {u.TitanTime:0.0}s</color>"
-                        : s.Cooldown > 0f ? $"{s.Def.Name} <color=#999999>{s.Cooldown:0.0}s</color>" : $"{s.Def.Name} <color=#8fdc8f>ready</color>";
+                    string src = ClassDefs.ToolAbility(u.Tool) == s.Def.Id ? " <color=#999999>(tool)</color>" : "";
+                    string txt = s.Def.Id == AbilityId.TitanForm && u.TitanTime > 0f ? $"{s.Def.Name} <color=#ffb040>ACTIVE {u.TitanTime:0.0}s</color>"
+                        : s.Cooldown > 0f ? $"{s.Def.Name}{src} <color=#999999>{s.Cooldown:0.0}s</color>" : $"{s.Def.Name}{src} <color=#8fdc8f>ready</color>";
                     GUI.Label(new Rect(x + 6, y, cw - 6, 16), txt, _tiny);
                     y += 14;
                 }
+            }
+            var next = ClassDefs.Options(u);
+            if (next.Count > 0)
+            {
+                var names = new StringBuilder();
+                foreach (var o in next)
+                {
+                    if (names.Length > 0) names.Append(" or ");
+                    names.Append($"{AbilityDefs.Get(o.Ability).Name} (L{o.Level})");
+                }
+                GUI.Label(new Rect(x + 6, y, cw - 6, 28), $"<size=10><color=#c8a8ff>Next at the War Hall:</color> {names}</size>", _wrapTiny);
+                y += 26;
             }
             y += 4;
 
@@ -475,105 +515,30 @@ namespace Kinforge.Game
             return sb.ToString();
         }
 
-        private void DrawBasePanel(World w)
-        {
-            var b = w.Base;
-            if (b == null) return;
-            var r = Panel(new Rect(W / 2 - 300, 110, 600, 420));
-            float x = r.x + 12, y = r.y + 8, cw = r.width - 24;
-            GUI.Label(new Rect(x, y, 400, 22), "<b>Clan base</b>  <size=10>(F2 or Esc to close)</size>", _title);
-            if (GUI.Button(new Rect(r.xMax - 30, r.y + 6, 22, 20), "x", _button)) _showBase = false;
-            y += 26;
-            int garrisons = b.GarrisonCount(w);
-            GUI.Label(new Rect(x, y, cw, 18), garrisons > 0
-                ? "<color=#8fdc8f>The kin-band is home</color>: wounds are closing, mana and stamina refill, and the Smelter and Salvage Bench are running."
-                : "<color=#ffb040>The kin-band is out.</color> Wounds only heal, and the workshops only run, while it is garrisoned at home [J].", _wrapTiny);
-            y += 30;
-
-            // War Hall
-            int lvl = b.WarHallLevel;
-            GUI.Label(new Rect(x, y, cw, 18), $"<b>War Hall</b>  level {lvl}: drills give +{Balance.HallHealthPerLevel * (lvl - 1):P0} health, +{Balance.HallResourcePerLevel * (lvl - 1):P0} mana and stamina", _small);
-            y += 18;
-            if (b.WarHallLevel < Balance.MaxWarHallLevel)
-            {
-                var cost = PlayerBase.WarHallCost[b.WarHallLevel];
-                bool can = w.Stock.Has(cost);
-                if (GUI.Button(new Rect(x, y, 200, 22), "Upgrade War Hall", can ? _button : _buttonOff)) w.Issue(new PlayerOrder { Type = OrderType.UpgradeWarHall });
-                GUI.Label(new Rect(x + 210, y + 3, cw - 210, 18), CostText(w, cost), _tiny);
-            }
-            else GUI.Label(new Rect(x, y, cw, 18), "Fully upgraded for this milestone.", _tiny);
-            y += 30;
-
-            // Kin Cradle
-            GUI.Label(new Rect(x, y, cw, 18), $"<b>Kin Cradle</b>  {b.CradleStatus}", _small);
-            y += 18;
-            if (b.CradleQueue.Count > 0)
-            {
-                var names = new StringBuilder();
-                foreach (int id in b.CradleQueue) names.Append(w.FindUnitAny(id)?.Name).Append(' ');
-                GUI.Label(new Rect(x, y, cw, 16), $"Kin-cores waiting: {names}  (each regrowth: {CostText(w, PlayerBase.RegrowCost)}, or twice as slow without)", _tiny);
-                y += 16;
-            }
-            if (w.Caches.Count > 0)
-            {
-                if (GUI.Button(new Rect(x, y, 200, 22), "Recall kin-cores now", _button)) w.Issue(new PlayerOrder { Type = OrderType.RecallCores });
-                GUI.Label(new Rect(x + 210, y + 3, cw - 210, 18), $"only when no Vhorn is left standing (happens on its own after {Balance.WipeRecallSeconds:0} s)", _tiny);
-                y += 26;
-            }
-            y += 4;
-
-            // Smelter
-            GUI.Label(new Rect(x, y, cw, 18), $"<b>Smelter</b>  {b.SmelterStatus}   <size=10>2 ferrite -> 1 alloy every {Balance.SmeltSeconds:0}s</size>", _small);
-            y += 26;
-
-            // Salvage Bench
-            GUI.Label(new Rect(x, y, cw, 18), $"<b>Salvage Bench</b>  {b.BenchStatus}", _small);
-            y += 20;
-            foreach (var sq in w.Squads)
-            {
-                GUI.Label(new Rect(x, y + 3, 110, 18), sq.Name, _tiny);
-                bool arms = sq.WeaponTier < 2;
-                bool plate = sq.ArmorTier < 2;
-                if (GUI.Button(new Rect(x + 110, y, 130, 22), arms ? "Ferrite arms" : "Arms done", arms && w.Stock.Has(PlayerBase.WeaponsCost) ? _button : _buttonOff) && arms)
-                    w.Issue(new PlayerOrder { Type = OrderType.CraftWeapons, TargetId = sq.Id });
-                if (GUI.Button(new Rect(x + 246, y, 130, 22), plate ? "Ferrite plate" : "Plate done", plate && w.Stock.Has(PlayerBase.ArmorCost) ? _button : _buttonOff) && plate)
-                    w.Issue(new PlayerOrder { Type = OrderType.CraftArmor, TargetId = sq.Id });
-                y += 25;
-            }
-            GUI.Label(new Rect(x, y, cw, 16), $"Arms: {CostText(w, PlayerBase.WeaponsCost)}   Plate: {CostText(w, PlayerBase.ArmorCost)}", _tiny);
-            y += 20;
-            if (!b.SigilCrafted)
-            {
-                if (GUI.Button(new Rect(x, y, 200, 22), "Craft the Breach Sigil", w.Stock.Has(PlayerBase.SigilCost) ? _button : _buttonOff)) w.Issue(new PlayerOrder { Type = OrderType.CraftSigil });
-                GUI.Label(new Rect(x + 210, y + 3, cw - 210, 18), CostText(w, PlayerBase.SigilCost) + "  (opens Breach Hold)", _tiny);
-            }
-            else GUI.Label(new Rect(x, y, cw, 18), "<color=#8fdc8f>Breach Sigil crafted: Breach Hold is open.</color>", _tiny);
-        }
-
         // =====================================================================================
         // Help and victory
         // =====================================================================================
 
         private void DrawHelp()
         {
-            var r = Panel(new Rect(W / 2 - 340, 60, 680, 660));
+            var r = Panel(new Rect(W / 2 - 360, 40, 720, Mathf.Min(H - 60, 760)));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 600, 24), "<b>KINFORGE</b>  MVP slice: The Craters", _title);
             string body =
-                "You lead one kin-band of five Vhorn (Shieldbearer, Mender, Bruiser, Siegewright, Warwright) like a raid leader leads a party: " +
-                "you decide <b>where they go and stand</b> and <b>which strategy</b> they fight under. They pick targets and abilities themselves, " +
-                "spend their own mana and stamina, and they <b>learn</b>: Doctrine tiers unlock smarter play per strategy, Instinct tunes it fight by fight. The game never pauses.\n\n" +
-                "<b>Move</b>  WASD or the left stick walks the kin-band (relative to the camera). Right-click ground to march there, an enemy to focus it, a resource to gather, a kin-core cache to recover, the base to go home.\n" +
-                "<b>Camera</b>  drag with the mouse or use the right stick to look around; Q/E turn, wheel or triggers zoom, Space (right stick click) swings behind the kin-band. M opens the map of what you have explored.\n" +
-                "<b>Strategies</b>  1 Charge, 2 Defend, 3 Hold, 4 Kite, 5 Focus Fire, 6 Spread Out, 7 Stack, 8 Fall Back, 9 Rest, 0 Fortify (gamepad: bumpers cycle). Hover the hotbar for what each does and risks.\n" +
-                "<b>Other</b>  H go home, J garrison, K stop, Tab inspect the next Vhorn, F2 base, F3 battle reports. Gamepad: A gather/recover here, X focus the enemy ahead, Y go home, B fall back.\n\n" +
-                "<b>Push your luck</b>  Every hit leaves a wound: the dark red end of a health bar is health that no heal brings back until the kin-band rests at home (garrison, J). " +
-                "The further out you push, the lower everyone's ceiling gets. Mana (blue) pays for heals, walls, siege works and Titan Form; stamina (gold) for dodges and heavy blows. " +
-                "Veterans keep a reserve; green Vhorn spend it all. Going home also banks Doctrine, deposits the haul, and runs the Smelter and Salvage Bench.\n\n" +
-                "<b>Injury</b>  Downed once: up again Injured. Downed while Injured: killed; a squadmate carries the kin-core home and the Kin Cradle regrows it with Doctrine intact. " +
-                "A wiped kin-band's cores come home on their own (slower to regrow if you can't pay).\n\n" +
-                "<b>Titan Form</b>  At Doctrine tier 3 the Shieldbearer can grow to titan size for 15 s: a living wall that stops Rustmaw's charge and shelters kin from fire.\n\n" +
-                "<b>Loop</b>  Venture out, fight and gather, come home before the wounds run too deep, craft gear and upgrade the War Hall, then open Breach Hold with the Sigil and kill <b>Rustmaw</b>.\n\n" +
-                "<b>Playtest keys</b>  F7 drill to Doctrine tier 3, F9 game speed, F10 skip a Rustmaw phase, F11 reveal map.";
+                "You lead one kin-band of five Vhorn (Shieldbearer, Mender, Bruiser, Siegewright, Warwright) like a raid leader: you decide <b>where they go</b> and " +
+                "<b>which strategy</b> they fight under; they pick targets and abilities and spend their own mana and stamina. The game never pauses.\n\n" +
+                "<b>Move</b>  WASD / left stick walks the kin-band. Right-click to march, attack, gather or go home. <b>Camera</b>  drag or right stick; wheel or triggers zoom; Space swings behind. M map.\n" +
+                "<b>Strategies</b>  1 Charge, 2 Defend, 3 Hold, 4 Kite, 5 Focus, 6 Spread, 7 Stack, 8 Fall Back, 9 Rest, 0 Fortify (gamepad: bumpers).  " +
+                "<b>Other</b>  H home, J garrison, K stop, I gear, F2 base, F3 reports, Tab inspect.\n\n" +
+                "<b>Spoils</b>  After a fight, every body is a choice: <b>loot</b> its gear (into the pack), <b>scrap</b> it for materials, or take its <b>essence</b> " +
+                "(training currency; restores some mana and stamina). Deeper camps drop better gear and more essence, and hit harder. The pack and essence are lost if the kin-band is wiped before it gets home.\n\n" +
+                "<b>Levels and paths</b>  Kills level the Vhorn up in the field. New abilities are <b>trained at the War Hall</b> with essence while garrisoned. " +
+                "At level 3 each class picks one of two paths: Shieldbearer Bulwark (shields) or Juggernaut (mitigation, Titan Form); Mender Lifebinder (big heals) or Warden (wards, heals over time); " +
+                "Bruiser Reaver (combo points, burst) or Breaker (stuns, slows); Siegewright Blight (damage over time) or Barrage (area); Warwright Sapper (traps, earthworks) or Artificer (constructs). " +
+                "Paths that feed each other form <b>bonds</b> for the whole band.\n\n" +
+                "<b>Gear</b>  Head, chest, legs, weapon and a tool. Any class can carry a tool: a hammer builds turrets, a shovel raises ramparts, a field kit gets downed kin up. " +
+                "Path gear only helps a Vhorn on that path.\n\n" +
+                "<b>Push your luck</b>  Every hit leaves a wound (dark red end of the health bar) that only rest at home heals; shields and wards soak hits before they wound.\n\n" +
+                "<b>Playtest keys</b>  F7 drill (level 6, default paths, Titan Form), F9 speed, F10 skip a Rustmaw phase, F11 reveal map.";
             GUI.Label(new Rect(r.x + 14, r.y + 40, r.width - 28, r.height - 80), body, _wrapSmall);
             if (GUI.Button(new Rect(r.x + r.width / 2 - 90, r.yMax - 36, 180, 26), "Start  (F1 toggles this)", _buttonOn)) _showHelp = false;
             if (GUI.Button(new Rect(r.x + 14, r.yMax - 36, 150, 26), "New random world", _button))

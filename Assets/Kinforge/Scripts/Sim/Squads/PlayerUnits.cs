@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Kinforge.Sim
@@ -33,7 +34,6 @@ namespace Kinforge.Sim
                 Vec2 offset = FormationOffset(UnitDefs.SquadRoles[i], sq.Forward, 1f);
                 var u = CreateUnit(w, UnitDefs.SquadRoles[i], sq, w.Nav.NearestWalkable(at + offset));
                 if (doctrineTier > 0) u.Doctrine.SeedTier(doctrineTier);
-                while (RefreshAbilitySlots(u) != null) { }
             }
             w.Squads.Add(sq);
             return sq;
@@ -55,16 +55,10 @@ namespace Kinforge.Sim
                 Instinct = new Instinct(def.Role),
                 Carry = new Stockpile(),
                 ThinkPhase = w.Rng.Range(0, Balance.ThinkInterval),
-                WeaponTier = sq?.WeaponTier ?? 1,
-                ArmorTier = sq?.ArmorTier ?? 1,
-                HallLevel = sq?.HallLevel ?? 1,
                 SpawnedAt = w.Time,
             };
-            u.Abilities = new AbilitySlot[def.Kit.Length];
-            for (int i = 0; i < def.Kit.Length; i++)
-            {
-                u.Abilities[i] = new AbilitySlot { Def = AbilityDefs.Get(def.Kit[i]), Unlocked = i < 2 };
-            }
+            Items.StarterKit(w, u);
+            RebuildAbilities(u);
             u.Hp = u.MaxHp;
             u.Mana = u.MaxMana;
             u.Stamina = u.MaxStamina;
@@ -88,29 +82,165 @@ namespace Kinforge.Sim
             return VhornNames[w.Rng.Range(0, VhornNames.Length)] + " " + (char)('A' + w.Rng.Range(0, 26));
         }
 
-        /// <summary>
-        /// Doctrine tier (in any command) that opens each ability slot: slots 1-2 from the start,
-        /// slot 3 at tier 2 and slot 4 (the Shieldbearer's Titan Form) at tier 3.
-        /// </summary>
-        public static int SlotUnlockTier(int slot) => slot < 2 ? 0 : (slot == 2 ? Balance.ThirdAbilityTier : Balance.FourthAbilityTier);
+        // ---------------------------------------------------------------------------------------
+        // Abilities: class kit + trained at the War Hall + the tool's
+        // ---------------------------------------------------------------------------------------
 
-        /// <summary>Opens the next slot the unit's Doctrine allows and returns it, or null. Call until null.</summary>
-        public static AbilitySlot RefreshAbilitySlots(Unit u)
+        /// <summary>Rebuilds a Vhorn's ability list after training or a tool change, keeping cooldowns.</summary>
+        public static void RebuildAbilities(Unit u)
         {
-            if (u.Abilities == null || u.Doctrine == null) return null;
-            int tier = u.Doctrine.MaxTier;
-            for (int i = 2; i < u.Abilities.Length; i++)
+            var old = u.Abilities;
+            var ids = new List<AbilityId>(8);
+            foreach (var k in u.Def.Kit) ids.Add(k);
+            foreach (var t in u.Trained)
             {
-                if (u.Abilities[i].Unlocked || tier < SlotUnlockTier(i)) continue;
-                u.Abilities[i].Unlocked = true;
-                return u.Abilities[i];
+                if (!ids.Contains(t)) ids.Add(t);
             }
-            return null;
+            var tool = ClassDefs.ToolAbility(u.Tool);
+            if (tool != AbilityId.None && !ids.Contains(tool)) ids.Add(tool);
+            var slots = new AbilitySlot[ids.Count];
+            for (int i = 0; i < ids.Count; i++)
+            {
+                AbilitySlot keep = null;
+                if (old != null)
+                {
+                    foreach (var s in old)
+                    {
+                        if (s.Def.Id == ids[i]) keep = s;
+                    }
+                }
+                slots[i] = keep ?? new AbilitySlot { Def = AbilityDefs.Get(ids[i]), Unlocked = true };
+            }
+            u.Abilities = slots;
         }
 
         /// <summary>
-        /// Playtest drill (F7): raises every command of a squad to at least <paramref name="tier"/> and
-        /// opens the ability slots that tier allows, like a Drill Grounds session would.
+        /// Teaches an ability (the War Hall calls this when training finishes). A first path ability
+        /// commits the unit to that path.
+        /// </summary>
+        public static void Learn(World w, Unit u, AbilityId id, bool announce = true)
+        {
+            if (u.Trained.Contains(id)) return;
+            var path = ClassDefs.PathOf(id);
+            if (path != PathId.None && u.Spec == PathId.None)
+            {
+                float hp = u.HpFraction;
+                u.Spec = path;
+                if (u.Life == LifeState.Active) u.Hp = u.MaxHp * hp;
+            }
+            u.Trained.Add(id);
+            RebuildAbilities(u);
+            u.Squad?.RefreshBonds();
+            if (!announce) return;
+            if (id == AbilityId.TitanForm && !w.TitanEnabled) return; // switched off: learn it silently
+            w.Emit(SimEventType.AbilityUnlocked, u.Id, 0, u.Pos, 0f, DamageType.Kinetic, id);
+        }
+
+        /// <summary>Forgets a unit's path and both its path abilities, so it can pick the other path.</summary>
+        public static void ForgetPath(World w, Unit u)
+        {
+            if (u.Spec == PathId.None) return;
+            var p = ClassDefs.Path(u.Spec);
+            Titan.EndInstant(w, u, Titan.FadeLeftFight);
+            float hp = u.HpFraction;
+            u.Trained.Remove(p.Rank1);
+            u.Trained.Remove(p.Rank2);
+            u.Spec = PathId.None;
+            u.Combo = 0;
+            if (u.Life == LifeState.Active) u.Hp = u.MaxHp * hp;
+            RebuildAbilities(u);
+            u.Squad?.RefreshBonds();
+        }
+
+        /// <summary>Puts an item on and returns what it replaced (health, mana and stamina keep their fractions).</summary>
+        public static Item Equip(Unit u, Item it)
+        {
+            int slot = (int)it.Slot;
+            var old = u.Gear[slot];
+            float hp = u.HpFraction;
+            u.Gear[slot] = it;
+            if (u.Life == LifeState.Active) u.Hp = Math.Min(u.MaxHp * hp, u.HealCap);
+            if (it.Slot == GearSlot.Tool || old?.Slot == GearSlot.Tool) RebuildAbilities(u);
+            return old;
+        }
+
+        public static Item Unequip(Unit u, GearSlot slot)
+        {
+            var old = u.Gear[(int)slot];
+            if (old == null) return null;
+            float hp = u.HpFraction;
+            u.Gear[(int)slot] = null;
+            if (u.Life == LifeState.Active) u.Hp = Math.Min(u.MaxHp * hp, u.HealCap);
+            if (slot == GearSlot.Tool) RebuildAbilities(u);
+            return old;
+        }
+
+        // ---------------------------------------------------------------------------------------
+        // Levels (earned in the field)
+        // ---------------------------------------------------------------------------------------
+
+        public static int LevelForXp(float xp)
+        {
+            var t = Balance.LevelXp;
+            for (int i = t.Length - 1; i >= 1; i--)
+            {
+                if (xp >= t[i]) return i + 1;
+            }
+            return 1;
+        }
+
+        /// <summary>Adds XP and returns how many levels the unit gained (health, mana and stamina keep their fractions).</summary>
+        public static int AddXp(World w, Unit u, float xp)
+        {
+            if (xp <= 0f) return 0;
+            int before = u.Level;
+            u.Xp += xp;
+            int after = Math.Min(Balance.MaxLevel, LevelForXp(u.Xp));
+            if (after <= before) return 0;
+            SetLevel(u, after);
+            w.Emit(SimEventType.LevelUp, u.Id, 0, u.Pos, after);
+            return after - before;
+        }
+
+        public static void SetLevel(Unit u, int level)
+        {
+            float hp = u.HpFraction, mana = u.ManaFraction, stamina = u.StaminaFraction;
+            u.Level = Math.Max(1, Math.Min(Balance.MaxLevel, level));
+            if (u.Xp < Balance.LevelXp[u.Level - 1]) u.Xp = Balance.LevelXp[u.Level - 1];
+            if (u.Life == LifeState.Active) u.Hp = Math.Min(u.MaxHp * hp, u.HealCap);
+            u.Mana = u.MaxMana * mana;
+            u.Stamina = u.MaxStamina * stamina;
+        }
+
+        /// <summary>The path a Vhorn follows by default (playtest drill and lab squads).</summary>
+        public static PathId DefaultPath(Role r)
+        {
+            switch (r)
+            {
+                case Role.Tank: return PathId.Juggernaut;
+                case Role.Healer: return PathId.Lifebinder;
+                case Role.Melee: return PathId.Reaver;
+                case Role.Siege: return PathId.Barrage;
+                case Role.Warwright: return PathId.Sapper;
+            }
+            return PathId.None;
+        }
+
+        /// <summary>Learns the shared ability and the first <paramref name="ranks"/> abilities of a path at once.</summary>
+        public static void TrainPath(World w, Unit u, PathId path, int ranks, bool announce = false)
+        {
+            var shared = ClassDefs.Shared(u.Role);
+            if (shared != AbilityId.None) Learn(w, u, shared, announce);
+            var p = ClassDefs.Path(path);
+            if (p == null || p.Role != u.Role || ranks <= 0) return;
+            if (u.Spec != PathId.None && u.Spec != path) ForgetPath(w, u);
+            Learn(w, u, p.Rank1, announce);
+            if (ranks >= 2) Learn(w, u, p.Rank2, announce);
+        }
+
+        /// <summary>
+        /// Playtest drill (F7): Doctrine tier <paramref name="tier"/> in every command, level 6, and each
+        /// Vhorn's default path fully trained (the Shieldbearer becomes a Juggernaut with Titan Form).
         /// </summary>
         public static void DebugDrill(World w, Squad sq, int tier)
         {
@@ -118,13 +248,10 @@ namespace Kinforge.Sim
             {
                 if (m.Doctrine == null) continue;
                 m.Doctrine.SeedTier(tier);
-                for (var slot = RefreshAbilitySlots(m); slot != null; slot = RefreshAbilitySlots(m))
-                {
-                    if (slot.Def.Id == AbilityId.TitanForm && !w.TitanEnabled) continue;
-                    w.Emit(SimEventType.AbilityUnlocked, m.Id, 0, m.Pos, 0f, DamageType.Kinetic, slot.Def.Id);
-                }
+                if (m.Level < Balance.Rank2Level) SetLevel(m, Balance.Rank2Level);
+                TrainPath(w, m, m.Spec != PathId.None ? m.Spec : DefaultPath(m.Role), 2, true);
             }
-            w.Alert($"{sq.Name} drilled to Doctrine tier {tier} in every command (playtest key F7).", sq.Centroid, 1);
+            w.Alert($"{sq.Name} drilled: Doctrine tier {tier}, level {Balance.Rank2Level}, default paths trained (playtest key F7).", sq.Centroid, 1);
         }
 
         /// <summary>Marching / idle formation: tank leads, healer and Siegewright behind.</summary>

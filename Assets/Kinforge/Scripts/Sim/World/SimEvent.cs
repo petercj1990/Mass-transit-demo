@@ -36,7 +36,12 @@ namespace Kinforge.Sim
         TitanFade,      // A shrank back; Value: 0 timer, 1 too cramped, 2 no room to grow, 3 felled, 4 left the fight
         TitanClash,     // A (Titan) stopped B (Rustmaw) dead; Value 1 when a rampart behind A made it an anvil
         TitanShelter,   // A (Titan) shielded B from a fire wave
-        AbilityUnlocked, // A opened a new ability slot (Ability)
+        AbilityUnlocked, // A learned a new ability (Ability)
+        LevelUp,        // A reached level Value
+        Shielded,       // A put a shield of Value on B
+        SpoilsTaken,    // A (remains) taken; Value = choice
+        Combo,          // A spent Value combo points on a finisher
+        Absorbed,       // B's shield soaked Value damage
     }
 
     public struct SimEvent

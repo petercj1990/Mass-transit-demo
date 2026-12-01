@@ -28,6 +28,8 @@ namespace Kinforge.Sim
         public float BuiltAt;
         public bool Indestructible;
         public float DamageAbsorbed;
+        /// <summary>Artificer Overcharge: fires twice as fast until this time.</summary>
+        public float OverchargeUntil = -999f;
 
         public override float MaxHp => BaseMaxHp;
 
@@ -152,6 +154,26 @@ namespace Kinforge.Sim
         public List<int> Cells;
         public int Variant;
         public string Label;
+    }
+
+    /// <summary>
+    /// What a fallen enemy leaves: the gear it dropped (if any), the materials it would scrap into and
+    /// the essence it holds. The kin-band takes one of the three once the fight is over.
+    /// </summary>
+    public sealed class Remains
+    {
+        public int Id;
+        public Vec2 Pos;
+        public UnitKind Kind;
+        public int Tier;
+        public Item Item;
+        public LootEntry[] Scrap;
+        public int Essence;
+        public float CreatedAt;
+        public float AwayTime;
+        public bool Removed;
+
+        public string Name => UnitDefs.Get(Kind).Name;
     }
 
     /// <summary>Kin-cores dropped where the kin-band was wiped. The clan carries them home once nobody is left standing.</summary>

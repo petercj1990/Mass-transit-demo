@@ -9,12 +9,22 @@ namespace Kinforge.Sim
         Weapons,
         Armor,
         Sigil,
+        Tool,
+    }
+
+    /// <summary>One ability being taught at the War Hall.</summary>
+    public sealed class TrainJob
+    {
+        public int UnitId;
+        public AbilityId Ability;
+        public float Total;
+        public float Left;
     }
 
     /// <summary>
-    /// The clan base: Kin Cradle (rebirth), War Hall (drills that make the kin-band stronger), Smelter
-    /// and Salvage Bench (which only run while the kin-band is garrisoned, so resting at home to heal
-    /// wounds is also when the workshops turn loot into power).
+    /// The clan base: Kin Cradle (rebirth), War Hall (where Vhorn train new abilities with essence),
+    /// Smelter and Salvage Bench, and the stash of gear. Training and the workshops only run while the
+    /// kin-band is garrisoned, so coming home to close wounds is also when loot turns into power.
     /// </summary>
     public sealed class PlayerBase
     {
@@ -27,16 +37,17 @@ namespace Kinforge.Sim
         {
             null,
             Cost.Of(ResourceKind.Stone, 60, ResourceKind.Fiber, 35, ResourceKind.Ferrite, 25),
-            Cost.Of(ResourceKind.Stone, 80, ResourceKind.Alloy, 30, ResourceKind.Hide, 30),
         };
         public static readonly Cost WeaponsCost = Cost.Of(ResourceKind.Alloy, 30, ResourceKind.Hide, 16);
         public static readonly Cost ArmorCost = Cost.Of(ResourceKind.Alloy, 35, ResourceKind.Hide, 20, ResourceKind.Fiber, 15);
         public static readonly Cost SigilCost = Cost.Of(ResourceKind.Alloy, 30, ResourceKind.Hide, 30, ResourceKind.Stone, 50);
+        public static readonly Cost ToolCost = Cost.Of(ResourceKind.Scrap, 12, ResourceKind.Stone, 10, ResourceKind.Fiber, 6);
 
         public const float RecruitSeconds = 30f;
         public const float WeaponsSeconds = 15f;
         public const float ArmorSeconds = 15f;
         public const float SigilSeconds = 20f;
+        public const float ToolSeconds = 8f;
 
         public Vec2 Pos;
         public int WarHallLevel = 1;
@@ -49,17 +60,25 @@ namespace Kinforge.Sim
         public float RecruitTimer;
         public BenchJob Bench;
         public int BenchSquadId;
+        public ToolKind BenchTool;
         public float BenchTimer;
         public float BenchTotal;
         public float SmeltTimer;
         public bool SigilCrafted;
         public readonly Dictionary<BuildingKind, Structure> Buildings = new Dictionary<BuildingKind, Structure>();
 
+        /// <summary>Banked essence: spent at the War Hall to train abilities.</summary>
+        public float Essence;
+        /// <summary>Gear at home. The kin-band's pack empties into it whenever they come back.</summary>
+        public readonly List<Item> Stash = new List<Item>();
+        public readonly List<TrainJob> Training = new List<TrainJob>();
+
         public string CradleStatus = "Idle";
         public string BenchStatus = "Idle";
         public string SmelterStatus = "Idle";
+        public string HallStatus = "Idle";
 
-        /// <summary>This slice plays one kin-band; the War Hall makes it stronger instead of bigger.</summary>
+        /// <summary>This slice plays one kin-band.</summary>
         public int SquadCap => 1;
 
         public bool HasGarrison(World w)
@@ -91,50 +110,38 @@ namespace Kinforge.Sim
             w.Alert($"{u.Name}'s kin-core is home. The Kin Cradle will regrow them.", Pos, 0);
         }
 
-        /// <summary>Raises every member's War Hall level, keeping their health, mana and stamina fractions.</summary>
-        public static void ApplyHallLevel(Squad sq, int level)
+        public Cost RegrowCostFor(Unit u) => u.ArmorTier >= 2 ? RegrowCostTier2 : RegrowCost;
+
+        public bool IsTraining(int unitId, AbilityId id)
         {
-            sq.HallLevel = level;
-            foreach (var m in sq.Members)
+            foreach (var j in Training)
             {
-                float hp = m.HpFraction, mana = m.ManaFraction, stamina = m.StaminaFraction;
-                m.HallLevel = level;
-                if (m.Life == LifeState.Active) m.Hp = m.MaxHp * hp;
-                m.Mana = m.MaxMana * mana;
-                m.Stamina = m.MaxStamina * stamina;
+                if (j.UnitId == unitId && (id == AbilityId.None || j.Ability == id)) return true;
             }
+            return false;
         }
 
-        public Cost RegrowCostFor(Unit u) => u.ArmorTier >= 2 ? RegrowCostTier2 : RegrowCost;
+        /// <summary>Why a unit can't train an ability right now, or null if it can.</summary>
+        public string TrainBlock(World w, Unit u, AbilityId id)
+        {
+            if (u == null || !u.IsPlayer) return "no such Vhorn";
+            if (!ClassDefs.TryOption(u.Role, id, out var o)) return "not a " + u.Def.Name + " ability";
+            if (u.Knows(id)) return "already known";
+            if (IsTraining(u.Id, AbilityId.None)) return "already training";
+            if (o.Path != PathId.None && u.Spec != PathId.None && u.Spec != o.Path) return $"follows the {ClassDefs.Path(u.Spec).Name} path";
+            if (u.Level < o.Level) return $"needs level {o.Level}";
+            if (o.Rank == 2 && !u.Knows(ClassDefs.Path(o.Path).Rank1)) return "learn the first path ability first";
+            if (WarHallLevel < o.HallLevel) return $"needs War Hall level {o.HallLevel}";
+            if (Essence + 0.001f < o.Essence) return $"needs {o.Essence} essence";
+            return null;
+        }
 
         public void HandleOrder(World w, PlayerOrder o)
         {
             switch (o.Type)
             {
                 case OrderType.Recruit:
-                    if (Recruiting)
-                    {
-                        w.Alert("The Kin Cradle is already growing recruits.", 1);
-                        return;
-                    }
-                    if (w.Squads.Count >= SquadCap)
-                    {
-                        w.Alert("You lead a single kin-band. Upgrade the War Hall to make it stronger.", 1);
-                        return;
-                    }
-                    if (w.Squads.Count >= SquadCap)
-                    {
-                        w.Alert($"Squad cap reached ({SquadCap}). Upgrade the War Hall first.", 1);
-                        return;
-                    }
-                    if (!w.Stock.TrySpend(RecruitCost))
-                    {
-                        w.Alert("Not enough materials to recruit a kin-band: " + RecruitCost, 1);
-                        return;
-                    }
-                    Recruiting = true;
-                    RecruitTimer = RecruitSeconds;
-                    w.Alert("The Kin Cradle begins growing a new kin-band.", Pos, 0);
+                    w.Alert("You lead a single kin-band. Train it at the War Hall and gear it from your spoils.", 1);
                     return;
 
                 case OrderType.UpgradeWarHall:
@@ -151,27 +158,29 @@ namespace Kinforge.Sim
                         return;
                     }
                     WarHallLevel++;
-                    foreach (var sq in w.Squads) ApplyHallLevel(sq, WarHallLevel);
-                    w.Alert($"War Hall level {WarHallLevel}: the kin-band drills harder (+{Balance.HallHealthPerLevel:P0} health, +{Balance.HallResourcePerLevel:P0} mana and stamina).", Pos, 3);
+                    w.Alert($"War Hall level {WarHallLevel}: veterans (level {Balance.Rank2Level}+) can now train their second path ability.", Pos, 3);
                     return;
                 }
 
                 case OrderType.CraftWeapons:
                 case OrderType.CraftArmor:
                 case OrderType.CraftSigil:
+                case OrderType.CraftTool:
                 {
                     if (Bench != BenchJob.None)
                     {
                         w.Alert("The Salvage Bench is busy.", 1);
                         return;
                     }
-                    BenchJob job = o.Type == OrderType.CraftWeapons ? BenchJob.Weapons : o.Type == OrderType.CraftArmor ? BenchJob.Armor : BenchJob.Sigil;
-                    var sq = w.FindSquad(o.TargetId);
-                    if (job != BenchJob.Sigil && sq == null) return;
-                    if (job == BenchJob.Weapons && sq.WeaponTier >= 2) { w.Alert($"{sq.Name} already has ferrite arms.", 1); return; }
-                    if (job == BenchJob.Armor && sq.ArmorTier >= 2) { w.Alert($"{sq.Name} already has ferrite plate.", 1); return; }
+                    BenchJob job = o.Type == OrderType.CraftWeapons ? BenchJob.Weapons : o.Type == OrderType.CraftArmor ? BenchJob.Armor
+                        : o.Type == OrderType.CraftTool ? BenchJob.Tool : BenchJob.Sigil;
+                    var sq = w.FindSquad(o.TargetId) ?? (w.Squads.Count > 0 ? w.Squads[0] : null);
+                    if ((job == BenchJob.Weapons || job == BenchJob.Armor) && sq == null) return;
+                    if (job == BenchJob.Weapons && !NeedsFerrite(sq, true)) { w.Alert($"{sq.Name} already carries ferrite arms or better.", 1); return; }
+                    if (job == BenchJob.Armor && !NeedsFerrite(sq, false)) { w.Alert($"{sq.Name} already wears ferrite plate or better.", 1); return; }
                     if (job == BenchJob.Sigil && SigilCrafted) { w.Alert("The Breach Sigil is already made.", 1); return; }
-                    var cost = job == BenchJob.Weapons ? WeaponsCost : job == BenchJob.Armor ? ArmorCost : SigilCost;
+                    if (job == BenchJob.Tool && (o.Arg <= 0 || o.Arg > (int)ToolKind.FieldKit)) return;
+                    var cost = CostOf(job);
                     if (!w.Stock.TrySpend(cost))
                     {
                         w.Alert("Not enough materials: " + cost, 1);
@@ -179,9 +188,60 @@ namespace Kinforge.Sim
                     }
                     Bench = job;
                     BenchSquadId = sq?.Id ?? 0;
-                    BenchTotal = job == BenchJob.Weapons ? WeaponsSeconds : job == BenchJob.Armor ? ArmorSeconds : SigilSeconds;
+                    BenchTool = (ToolKind)o.Arg;
+                    BenchTotal = job == BenchJob.Weapons ? WeaponsSeconds : job == BenchJob.Armor ? ArmorSeconds : job == BenchJob.Tool ? ToolSeconds : SigilSeconds;
                     BenchTimer = BenchTotal;
-                    if (!HasGarrison(w)) w.Alert("Salvage Bench queued. It only runs while a squad is garrisoned at base.", Pos, 1);
+                    if (!HasGarrison(w)) w.Alert("Salvage Bench queued. It only runs while the kin-band is garrisoned at base.", Pos, 1);
+                    return;
+                }
+
+                case OrderType.TrainAbility:
+                {
+                    var u = w.FindUnitAny(o.TargetId);
+                    var id = (AbilityId)o.Arg;
+                    string block = TrainBlock(w, u, id);
+                    if (block != null)
+                    {
+                        w.Alert($"Can't train {AbilityDefs.Get(id).Name}: {block}.", 1);
+                        return;
+                    }
+                    ClassDefs.TryOption(u.Role, id, out var opt);
+                    Essence -= opt.Essence;
+                    Training.Add(new TrainJob { UnitId = u.Id, Ability = id, Total = opt.Seconds, Left = opt.Seconds });
+                    if (!HasGarrison(w)) w.Alert($"{u.Name} will train {AbilityDefs.Get(id).Name} once the kin-band is garrisoned at home.", Pos, 1);
+                    return;
+                }
+
+                case OrderType.ForgetPath:
+                {
+                    var u = w.FindUnitAny(o.TargetId);
+                    if (u == null || u.Spec == PathId.None) return;
+                    if (u.Squad == null || !u.Squad.Garrisoned)
+                    {
+                        w.Alert("A Vhorn can only unlearn its path at home (garrison first).", 1);
+                        return;
+                    }
+                    if (Essence + 0.001f < Balance.RespecEssence)
+                    {
+                        w.Alert($"Unlearning a path costs {Balance.RespecEssence} essence.", 1);
+                        return;
+                    }
+                    Essence -= Balance.RespecEssence;
+                    string was = ClassDefs.Path(u.Spec).Name;
+                    Training.RemoveAll(j => j.UnitId == u.Id);
+                    PlayerUnits.ForgetPath(w, u);
+                    w.Alert($"{u.Name} put the {was} path aside and can train either path again.", Pos, 1);
+                    return;
+                }
+
+                case OrderType.SalvageItem:
+                {
+                    var it = Stash.Find(i => i.Id == o.TargetId);
+                    if (it == null) return;
+                    Stash.Remove(it);
+                    var value = Items.SalvageValue(it);
+                    foreach (var l in value.Items) w.Stock.Add(l.Kind, l.Amount);
+                    w.Alert($"Salvaged {it.Name}: {value}.", 0);
                     return;
                 }
 
@@ -204,6 +264,37 @@ namespace Kinforge.Sim
                     return;
                 }
             }
+        }
+
+        public static Cost CostOf(BenchJob job)
+        {
+            switch (job)
+            {
+                case BenchJob.Weapons: return WeaponsCost;
+                case BenchJob.Armor: return ArmorCost;
+                case BenchJob.Tool: return ToolCost;
+                default: return SigilCost;
+            }
+        }
+
+        /// <summary>Whether anyone in the kin-band is still below ferrite in the weapon (or any armour) slot.</summary>
+        public static bool NeedsFerrite(Squad sq, bool weapons)
+        {
+            foreach (var m in sq.Members)
+            {
+                if (weapons)
+                {
+                    if ((m.Gear[(int)GearSlot.Weapon]?.Tier ?? 1) < 2) return true;
+                }
+                else
+                {
+                    for (int s = 0; s < 3; s++)
+                    {
+                        if ((m.Gear[s]?.Tier ?? 1) < 2) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private void RecallAll(World w)
@@ -254,8 +345,7 @@ namespace Kinforge.Sim
             }
             else WipeRecallTimer = 0f;
 
-            // Kin Cradle: rebirth first, then recruits. Rebirth the stockpile can't pay for still happens, slowly,
-            // so a wiped kin-band is never stuck.
+            // Kin Cradle: rebirth the stockpile can't pay for still happens, slowly, so a wiped kin-band is never stuck.
             if (Regrowing == 0 && CradleQueue.Count > 0)
             {
                 var u = w.FindUnitAny(CradleQueue[0]);
@@ -287,26 +377,47 @@ namespace Kinforge.Sim
                         if (u != null)
                         {
                             Combat.Regrow(w, u, CradleDoor());
-                            w.Alert($"{u.Name} ({u.Def.Name}) has been regrown with gear, Doctrine and Instinct intact.", Pos, 3);
+                            w.Alert($"{u.Name} ({u.Def.Name}) has been regrown with gear, training and Doctrine intact.", Pos, 3);
                         }
                     }
                 }
             }
-            else if (Recruiting)
-            {
-                RecruitTimer -= dt;
-                CradleStatus = $"Growing a new kin-band ({RecruitTimer:0}s)";
-                if (RecruitTimer <= 0f)
-                {
-                    Recruiting = false;
-                    var sq = PlayerUnits.CreateSquad(w, CradleDoor() + new Vec2(0f, 5f));
-                    w.Alert($"{sq.Name} has joined the clan (fresh recruits, no Doctrine yet).", sq.Anchor, 3);
-                }
-            }
             else if (CradleQueue.Count == 0) CradleStatus = "Idle";
 
+            // War Hall: one Vhorn trains at a time, only while the kin-band is home.
+            if (Training.Count == 0) HallStatus = "Idle";
+            else
+            {
+                var job = Training[0];
+                var u = w.FindUnitAny(job.UnitId);
+                string name = $"{u?.Name}: {AbilityDefs.Get(job.Ability).Name}";
+                if (u == null)
+                {
+                    Training.RemoveAt(0);
+                }
+                else if (garrisons == 0 || !u.Garrisoned)
+                {
+                    HallStatus = $"{name} (waiting for {u.Name} to be home and garrisoned)";
+                }
+                else
+                {
+                    job.Left -= dt;
+                    HallStatus = $"Training {name} ({job.Left:0}s)";
+                    if (job.Left <= 0f)
+                    {
+                        Training.RemoveAt(0);
+                        PlayerUnits.Learn(w, u, job.Ability);
+                        var p = ClassDefs.Path(ClassDefs.PathOf(job.Ability));
+                        if (job.Ability == AbilityId.TitanForm)
+                            w.Alert($"{u.Name}'s kin-core remembers the war-form! Titan Form learned: in hard fights {u.Name} grows into a living wall.", Pos, 3);
+                        else
+                            w.Alert($"{u.Name} learned {AbilityDefs.Get(job.Ability).Name}{(p != null ? $" ({p.Name})" : "")}.", Pos, 3);
+                    }
+                }
+            }
+
             // Smelter: 2 ferrite -> 1 alloy, only with a garrison working it.
-            if (garrisons == 0) SmelterStatus = w.Stock[ResourceKind.Ferrite] >= 2f ? "Idle: needs a garrisoned squad" : "Idle";
+            if (garrisons == 0) SmelterStatus = w.Stock[ResourceKind.Ferrite] >= 2f ? "Idle: needs the kin-band garrisoned" : "Idle";
             else if (w.Stock[ResourceKind.Ferrite] < 2f)
             {
                 SmelterStatus = "Idle: no ferrite";
@@ -326,7 +437,7 @@ namespace Kinforge.Sim
 
             // Salvage Bench
             if (Bench == BenchJob.None) BenchStatus = "Idle";
-            else if (garrisons == 0) BenchStatus = $"{BenchName(w)}: waiting for a garrisoned squad";
+            else if (garrisons == 0) BenchStatus = $"{BenchName(w)}: waiting for the kin-band to garrison";
             else
             {
                 BenchTimer -= dt;
@@ -342,6 +453,7 @@ namespace Kinforge.Sim
             {
                 case BenchJob.Weapons: return $"Ferrite arms for {sq?.Name}";
                 case BenchJob.Armor: return $"Ferrite plate for {sq?.Name}";
+                case BenchJob.Tool: return $"Scrap {ClassDefs.ToolName(BenchTool)}";
                 case BenchJob.Sigil: return "Breach Sigil";
             }
             return "";
@@ -353,26 +465,41 @@ namespace Kinforge.Sim
             switch (Bench)
             {
                 case BenchJob.Weapons:
-                    if (sq != null)
-                    {
-                        sq.WeaponTier = 2;
-                        foreach (var m in sq.Members) m.WeaponTier = 2;
-                        w.Alert($"{sq.Name} now carries ferrite arms (+{Balance.WeaponTierDamage:P0} damage and healing).", Pos, 3);
-                    }
-                    break;
                 case BenchJob.Armor:
                     if (sq != null)
                     {
-                        sq.ArmorTier = 2;
+                        // Plain ferrite for every slot still below it; anyone who'd rather keep a looted
+                        // affix piece gets the new one in the stash instead.
+                        int made = 0, worn = 0;
                         foreach (var m in sq.Members)
                         {
-                            float frac = m.HpFraction;
-                            m.ArmorTier = 2;
-                            if (m.Life == LifeState.Active) m.Hp = m.MaxHp * frac;
+                            foreach (var slot in Items.Slots)
+                            {
+                                bool want = Bench == BenchJob.Weapons ? slot == GearSlot.Weapon : (slot == GearSlot.Head || slot == GearSlot.Chest || slot == GearSlot.Legs);
+                                if (!want || (m.Gear[(int)slot]?.Tier ?? 1) >= 2) continue;
+                                var it = Items.Make(w, slot, 2, m.Role);
+                                made++;
+                                if (Items.Gain(m, it) > 0f)
+                                {
+                                    var old = PlayerUnits.Equip(m, it);
+                                    if (old != null) Stash.Add(old);
+                                    worn++;
+                                }
+                                else Stash.Add(it);
+                            }
                         }
-                        w.Alert($"{sq.Name} now wears ferrite plate (+{Balance.ArmorTierHealth:P0} health, +{Balance.ArmorTierArmor:0} armour).", Pos, 3);
+                        w.Alert(Bench == BenchJob.Weapons
+                            ? $"{sq.Name}: {made} ferrite weapon(s) forged, {worn} put straight to use (+{Balance.WeaponTierDamage:P0} damage, +{Balance.MenderTierHeal:P0} healing)."
+                            : $"{sq.Name}: {made} ferrite plate piece(s) forged, {worn} worn (a full set is +{Balance.ArmorTierHealth:P0} health, +{Balance.ArmorTierArmor:0} armour).", Pos, 3);
                     }
                     break;
+                case BenchJob.Tool:
+                {
+                    var it = Items.Make(w, GearSlot.Tool, 1, Role.Tank, PathId.None, BenchTool);
+                    Stash.Add(it);
+                    w.Alert($"{it.Name} forged: it's in the stash. Any Vhorn can carry it ({ClassDefs.ToolBlurb(BenchTool)}).", Pos, 3);
+                    break;
+                }
                 case BenchJob.Sigil:
                     SigilCrafted = true;
                     w.Boss?.OpenGate(w);

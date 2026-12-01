@@ -30,13 +30,19 @@ namespace Kinforge.Sim
             var owner = OwnerUnit(w, src);
 
             float mult = 1f;
-            if (owner != null && owner.IsPlayer && !environment) mult *= owner.DamageMultiplier;
+            if (owner != null && owner.IsPlayer && !environment)
+            {
+                mult *= owner.DamageMultiplier;
+                mult *= BuildMultiplier(owner, tu, srcStruct != null, flags);
+            }
 
             if (tu != null && tu.Faction == Faction.Enemy)
             {
                 mult *= tu.Def.ResistTo(type);
                 if (tu.Kind == UnitKind.Rustmaw && w.Boss != null) mult *= w.Boss.DamageTakenMultiplier(w, src, flags);
             }
+            if (tu != null && tu.DrTime > 0f) mult *= 1f - tu.DrPct;
+            if (owner != null && owner.Faction == Faction.Enemy) mult *= owner.Might;
 
             if (type == DamageType.Kinetic) mult *= Balance.ArmorConstant / (Balance.ArmorConstant + target.Armor);
 
@@ -58,6 +64,21 @@ namespace Kinforge.Sim
                 w.Emit(SimEventType.Hit, src?.Id ?? 0, ts.Id, ts.Pos, dmg, type);
                 if (ts.Hp <= 0f) DestroyStructure(w, ts);
                 return dmg;
+            }
+
+            // Shields and wards soak the hit first, and what they soak leaves no wound.
+            if (tu.Shield > 0f)
+            {
+                float soak = Math.Min(tu.Shield, dmg);
+                tu.Shield -= soak;
+                dmg -= soak;
+                if (tu.Fight != null) tu.Fight.ShieldSoaked += soak;
+                w.Emit(SimEventType.Absorbed, src?.Id ?? 0, tu.Id, tu.Pos, soak, type);
+                if (dmg <= 0f)
+                {
+                    tu.LastHurtTime = w.Time;
+                    return 0f;
+                }
             }
 
             tu.Hp -= dmg;
@@ -93,6 +114,61 @@ namespace Kinforge.Sim
             }
             if (tu.Hp <= 0f) OnZeroHp(w, tu, src);
             return dmg;
+        }
+
+        /// <summary>
+        /// Path passives and bonds on the kin-band's damage: Barrage area hits, Blight damage over time,
+        /// Artificer works, and the bonds that reward setting enemies up for each other.
+        /// </summary>
+        private static float BuildMultiplier(Unit owner, Unit target, bool fromStructure, HitFlags flags)
+        {
+            float m = 1f;
+            if ((flags & HitFlags.Area) != 0) m *= 1f + owner.PathPower(PathId.Barrage);
+            if ((flags & HitFlags.DoT) != 0) m *= 1f + owner.PathPower(PathId.Blight);
+            if (fromStructure) m *= 1f + owner.PathPower(PathId.Artificer);
+            var sq = owner.Squad;
+            if (sq == null || sq.BondMask == 0) return m;
+            if (fromStructure && sq.HasBond(ClassDefs.SiegeLineBit)) m *= 1f + Balance.BondSiegeLine;
+            if (target == null || target.Faction != Faction.Enemy) return m;
+            if (target.Status.Held && sq.HasBond(ClassDefs.AnvilBit)) m *= 1f + Balance.BondAnvil;
+            if (target.Status.HasDot && sq.HasBond(ClassDefs.OpenWoundsBit)) m *= 1f + Balance.BondOpenWounds;
+            if ((flags & HitFlags.Area) != 0 && (target.Status.SlowTime > 0f || target.Status.RootTime > 0f) && sq.HasBond(ClassDefs.KillingFieldBit))
+                m *= 1f + Balance.BondKillingField;
+            return m;
+        }
+
+        /// <summary>Puts a damage-soaking shield on a unit (Bulwark, Warden). Shieldwall makes them stronger.</summary>
+        public static float ApplyShield(World w, Unit caster, Unit target, float amount, float duration)
+        {
+            if (target == null || target.Life != LifeState.Active || amount <= 0f) return 0f;
+            if (caster?.Squad != null && caster.Squad.HasBond(ClassDefs.ShieldwallBit)) amount *= 1f + Balance.BondShieldwall;
+            float before = target.Shield;
+            target.Shield = Math.Min(target.MaxHp * 0.6f, target.Shield + amount);
+            target.ShieldTime = Math.Max(target.ShieldTime, duration);
+            float added = target.Shield - before;
+            if (added > 0f) w.Emit(SimEventType.Shielded, caster?.Id ?? 0, target.Id, target.Pos, added);
+            return added;
+        }
+
+        /// <summary>Corrosive damage over time (Blight). The impact strips armour; the acid just keeps eating.</summary>
+        public static void ApplyAcid(World w, Unit source, Unit target, float dps, float duration)
+        {
+            if (target == null || target.Life != LifeState.Active) return;
+            ref var st = ref target.Status;
+            st.AcidDps = Math.Max(st.AcidTime > 0f ? st.AcidDps : 0f, dps);
+            st.AcidTime = Math.Max(st.AcidTime, duration);
+            st.AcidSource = source?.Id ?? 0;
+        }
+
+        /// <summary>Breaker crowd control lasts longer.</summary>
+        public static float ControlTime(Unit by, float seconds) => seconds * (1f + (by != null ? by.PathPower(PathId.Breaker) : 0f));
+
+        public static void Slow(World w, Unit u, float pct, float seconds)
+        {
+            if (u == null || u.Life != LifeState.Active) return;
+            if (u.Kind == UnitKind.Rustmaw) seconds *= 0.4f;
+            u.Status.SlowPct = Math.Max(u.Status.SlowTime > 0f ? u.Status.SlowPct : 0f, pct);
+            u.Status.SlowTime = Math.Max(u.Status.SlowTime, seconds);
         }
 
         private static void ApplyTypeEffects(World w, Entity src, Unit t, float dmg, DamageType type, HitFlags flags)
@@ -148,7 +224,11 @@ namespace Kinforge.Sim
         {
             if (target == null || target.Life != LifeState.Active || target.Removed) return 0f;
             float amt = amount;
-            if (healer != null && healer.IsPlayer) amt *= 1f + Balance.MenderTierHeal * (healer.WeaponTier - 1);
+            if (healer != null && healer.IsPlayer)
+            {
+                amt *= healer.HealMultiplier;
+                if (target.Role == Role.Tank && healer.Squad != null && healer.Squad.HasBond(ClassDefs.MendedSteelBit)) amt *= 1f + Balance.BondMendedSteel;
+            }
             // Wounds cap healing: only rest at base brings the ceiling back up.
             float actual = Math.Min(amt, (target.IsPlayer ? target.HealCap : target.MaxHp) - target.Hp);
             if (actual <= 0f) return 0f;
@@ -300,6 +380,11 @@ namespace Kinforge.Sim
         private static void ResetForIncapacitated(World w, Unit u)
         {
             Titan.EndInstant(w, u, Titan.FadeFelled);
+            u.Shield = 0f;
+            u.ShieldTime = 0f;
+            u.DrTime = 0f;
+            u.HasteTime = 0f;
+            u.Combo = 0;
             u.Action = UnitAction.None;
             u.ActionTimer = 0f;
             u.Path.Clear();
@@ -404,6 +489,7 @@ namespace Kinforge.Sim
                 m.CarriedCores.Clear();
             }
             var cache = DropCache(w, n > 0 ? sum / n : sq.Centroid, cores);
+            Spoils.LoseHaul(w, sq);
             sq.Task = SquadTask.Idle;
             SquadSystem.EndFight(w, sq, true);
             w.Alert($"{sq.Name} was wiped out! The clan will carry their kin-cores home to the Kin Cradle.", cache?.Pos ?? sq.Anchor, 2);
@@ -480,7 +566,20 @@ namespace Kinforge.Sim
                 Unit near = w.NearestUnit(u.Pos, Faction.Player, 25f);
                 squad = near?.Squad;
             }
-            if (squad != null) GiveLoot(squad, u.Def.Loot);
+            // What it leaves is the commander's call once the fight is over (loot, scrap or essence),
+            // and the kill is worth field XP to everyone who sees the fight through.
+            if (squad != null)
+            {
+                Spoils.Create(w, u);
+                if (squad.Fight != null) squad.Fight.FieldXp += Spoils.KillXp(u);
+                else
+                {
+                    foreach (var m in squad.Members)
+                    {
+                        if (m.Life == LifeState.Active) PlayerUnits.AddXp(w, m, Spoils.KillXp(u));
+                    }
+                }
+            }
 
             w.Emit(SimEventType.EnemyDied, u.Id, killerUnit?.Id ?? 0, u.Pos);
             if (u.Group != null && u.Group.AllDead && u.Group.ClearedAt < 0f)

@@ -49,9 +49,15 @@ namespace Kinforge.Sim
         /// <summary>Reached the job site of the current task (stays true until a new order).</summary>
         public bool Arrived;
 
-        public int WeaponTier = 1;
-        public int ArmorTier = 1;
-        public int HallLevel = 1;
+        // Expedition haul beyond materials: gear in the pack and essence not yet banked. Both come home
+        // with the kin-band (into the stash and the War Hall) or are lost if it is wiped.
+        public readonly List<Item> Pack = new List<Item>();
+        public float Essence;
+        /// <summary>Bonds between members' paths (bits of ClassDefs.Bonds); refreshed when paths change.</summary>
+        public int BondMask;
+
+        public bool HasBond(int bit) => (BondMask & (1 << bit)) != 0;
+        public void RefreshBonds() => BondMask = ClassDefs.BondMask(this);
 
         // Direct control: the commander steers the squad's banner (Anchor) with WASD or a stick.
         public Vec2 SteerDir;
