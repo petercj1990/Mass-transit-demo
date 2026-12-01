@@ -23,6 +23,10 @@ static class Campaign
 
     static readonly bool Verbose = Environment.GetEnvironmentVariable("KF_TRAINLOG") == "1";
 
+    /// <summary>Replay hooks: every bot log line, and every tick (for timelines).</summary>
+    public static Action<World, string> OnLog;
+    public static Action<World, bool> OnStep;
+
     public static void Run(int seed, int maxMinutes, bool verbose)
     {
         Looted = Scrapped = Absorbed = Equipped = 0;
@@ -33,6 +37,7 @@ static class Campaign
         {
             string line = $"[{(int)w.Time / 60:00}:{(int)w.Time % 60:00}] {s}";
             log.Add(line);
+            OnLog?.Invoke(w, s);
             if (verbose) Console.WriteLine(line);
         }
 
@@ -60,6 +65,7 @@ static class Campaign
         for (int t = 0; t < maxTicks && !w.Victory; t++)
         {
             w.Step();
+            OnStep?.Invoke(w, raiding);
             foreach (var ev in w.Events)
             {
                 if (ev.Type == SimEventType.AbilityUnlocked && ev.Ability == AbilityId.TitanForm) Log($"MILESTONE Titan Form unlocked ({w.FindUnitAny(ev.A)?.Name})");
@@ -345,13 +351,16 @@ static class Campaign
     /// <summary>Queues training for anyone who can learn their planned next ability.</summary>
     static void Train(World w, Squad sq, Action<string> log)
     {
+        // Orders apply next tick, so budget the essence across this think's orders.
+        float budget = w.Base.Essence;
         foreach (var m in sq.Members)
         {
             if (m.Life == LifeState.Dead || w.Base.IsTraining(m.Id, AbilityId.None)) continue;
             foreach (var o in ClassDefs.Options(m))
             {
                 if (o.Path != PathId.None && o.Path != PlanFor(m.Role)) continue;
-                if (w.Base.TrainBlock(w, m, o.Ability) != null) continue;
+                if (w.Base.TrainBlock(w, m, o.Ability) != null || o.Essence > budget) continue;
+                budget -= o.Essence;
                 w.Issue(new PlayerOrder { Type = OrderType.TrainAbility, TargetId = m.Id, Arg = (int)o.Ability });
                 log($"train {m.Name} ({m.Def.Name}, level {m.Level}): {AbilityDefs.Get(o.Ability).Name}");
                 break;

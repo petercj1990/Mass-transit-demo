@@ -26,6 +26,8 @@ static class Program
             case "smoke": Smoke(Arg(1, 1), Arg(2, 10)); break;
             case "fights": Fights(Arg(1, 30)); break;
             case "builds": Builds(Arg(1, 20), Arg(2, 5), Arg(3, 1)); break;
+            case "replayscan": Replay.Scan(); break;
+            case "replay": Replay.Run(args.Length > 1 ? args[1] : "replays.json", Arg(2, 3), Arg(3, 505), Arg(4, 1337)); break;
             case "boss": Boss(Arg(1, 20), Arg(2, 3), Arg(3, 2)); break;
             case "learn": Learn(Arg(1, 12)); break;
             case "bosstrace": BossTrace(Arg(1, 500), Arg(2, 2), Arg(3, 2), Arg(4, 1) != 0); break;
