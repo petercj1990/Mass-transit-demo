@@ -207,6 +207,8 @@ Tools/SimLab                    balance lab: dotnet run -- fights | builds 20 5 
                                 env: KF_LEVEL=1..10 and KF_PATHS=Bulwark,Blight,... build the lab kin-band;
                                 KF_CAMP_TIER=1..3 camp tier for fights/builds; KF_TITAN=0 Titan Form off;
                                 KF_DMG=1 damage-taken breakdown; campaign: KF_PATHS bot build, KF_READY_LEVEL raid level
+                                replay out.json [campSeed raidSeed campaignSeed] records a camp fight + spoils, a Rustmaw
+                                raid and a whole bot campaign for the web replay viewer (replayscan finds eventful seeds)
 Tools/UnityCompileCheck         compiles Assets/ against UnityEngine reference assemblies without the editor
 Tools/EditorCompileCheck        same for the editor script
 ```
