@@ -42,7 +42,7 @@ namespace Kinforge.Sim
                 if (tu.Kind == UnitKind.Rustmaw && w.Boss != null) mult *= w.Boss.DamageTakenMultiplier(w, src, flags);
             }
             if (tu != null && tu.DrTime > 0f) mult *= 1f - tu.DrPct;
-            if (owner != null && owner.Faction == Faction.Enemy) mult *= owner.Might;
+            if (owner != null && owner.Faction == Faction.Enemy) mult *= owner.Might * (owner.Kind == UnitKind.Rustmaw ? 1f : Balance.EnemyDamageMul);
 
             if (type == DamageType.Kinetic) mult *= Balance.ArmorConstant / (Balance.ArmorConstant + target.Armor);
 

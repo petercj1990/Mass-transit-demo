@@ -202,14 +202,62 @@ Form on; "passive" holds Defensive Formation, "phases" is a scripted commander t
   - Titan Form trained at 15-31 minutes, every path complete at 24-32.
   - Per run: 13-27 bodies looted, 6-13 scrapped, 45-55 absorbed.
 
+## Balance Lab: change the numbers and test them
+
+67 balance numbers are **knobs** you can change without editing code. Groups: wounds, enemies, Rustmaw, field
+levels, essence and spoils, gear, paths, bonds, mana/stamina, Titan Form. The lab then runs one of three tests over
+many seeds, headlessly and in parallel:
+
+| Test | What runs | Typical cost |
+| --- | --- | --- |
+| Raid | One kin-band vs Rustmaw on the flat arena (pick level, gear, paths, Doctrine, phase commander) | 40 seeds in ~2 s |
+| Camp | One camp fight (pick the camp, its tier, the strategy and the band) | 40 seeds in under 1 s |
+| Campaign | The scripted player plays a whole generated world (pick its paths and raid level) | 12 worlds in ~5 s |
+
+With knobs changed, it runs the test twice on **the same seeds**: once at the defaults, once tuned. Then it shows
+win rate, fight time, deaths, wounds per class, campaign milestones and so on side by side. A **sweep** runs one
+knob at several values instead.
+
+**In Unity:** **Kinforge > Balance Lab**.
+- Knobs are on the left: grouped sliders, a search box, "changed only", and an R button to reset one.
+- The test setup is on the right: **Compare with defaults**, **Tuned only**, or **Sweep**.
+- Results are coloured: green is better for the player, red is worse. Copy puts them on the clipboard.
+- Presets save and load as text files in `BalancePresets/`, one `Id = value` per line.
+- Changed knobs are remembered between sessions. They also apply when you press Play (turn off **Use in Play mode**
+  to playtest the defaults). Builds never use them.
+
+**From the command line** (`Tools/SimLab`):
+
+```bash
+cd Tools/SimLab
+dotnet run -c Release -- tune knobs                                     # list every knob, camp and path
+dotnet run -c Release -- tune raid HealerWounds=2.5                     # A/B against the defaults
+dotnet run -c Release -- tune raid runs=60 sweep=HealerWounds:1,1.75,2.5
+dotnet run -c Release -- tune camp camp=4 tier=3 level=5 EnemyDamageMul=0.8
+dotnet run -c Release -- tune campaign runs=12 EnemyDamageMul=1.3 save=harder.txt
+dotnet run -c Release -- tune raid preset=harder.txt paths=Bulwark,Warden,Blight level=7
+```
+
+Examples from the current build:
+- **Healer wound rate, raid at level 6** (60 seeds): ×1 wins 73%, ×1.75 (now) 53%, ×2.5 40%.
+- **Rustmaw's health** (24 seeds): 14,000 wins 67%, 18,000 (now) 63%, 22,000 21%. It is a steep lever.
+- **Enemies 30% harder (not Rustmaw), whole campaign** (12 worlds): wins within 90 minutes drop from 12 of 12 to
+  10 of 12, and wipes go from 0.5 to 2 per run.
+
+Win rates carry a ± margin (shown with every result), so prefer 40+ seeds before trusting a few points of
+difference. Knobs live in `Sim/Data/Balance.cs` (the `static` fields) and are registered in `Sim/Data/Tuning.cs`.
+To make a new number tunable, change its `const` to `static` and add one line there. The lab itself is
+`Sim/Lab/BalanceLab.cs`, and the campaign bot is `Sim/Lab/CampaignBot.cs`.
+
 ## Project layout
 
 ```
 Assets/Kinforge/Scripts/Sim     engine-agnostic simulation (world gen, AI, combat, learning, economy, spoils, boss)
 Assets/Kinforge/Scripts/Game    Unity layer: bootstrap, third-person camera, input (keyboard, mouse, gamepad), views, effects, HUD
-Assets/Kinforge/Editor          first-open scene setup, gamepad axes + Kinforge menu
+Assets/Kinforge/Editor          first-open scene setup, gamepad axes, Balance Lab window + Kinforge menu
 Tests/Kinforge.Sim.Tests        xUnit tests for the sim (dotnet test)
-Tools/SimLab                    balance lab: dotnet run -- fights | builds 20 5 1 | smoke 1 20 | learn | campaign 1337
+Tools/SimLab                    balance lab: dotnet run -- tune raid|camp|campaign|knobs [Knob=value ...] (see above)
+                                older modes: fights | builds 20 5 1 | smoke 1 20 | learn | campaign 1337
                                 titan 60 3 -1 2 (one kin-band, Titan Form off vs on) / raid 100 3 -1 2 (real Breach Holds)
                                 env: KF_LEVEL=1..10 and KF_PATHS=Bulwark,Blight,... build the lab kin-band;
                                 KF_CAMP_TIER=1..3 camp tier for fights/builds; KF_TITAN=0 Titan Form off;
@@ -217,7 +265,7 @@ Tools/SimLab                    balance lab: dotnet run -- fights | builds 20 5 
                                 replay out.json [campSeed raidSeed campaignSeed] records a camp fight + spoils, a Rustmaw
                                 raid and a whole bot campaign for the web replay viewer (replayscan finds eventful seeds)
 Tools/UnityCompileCheck         compiles Assets/ against UnityEngine reference assemblies without the editor
-Tools/EditorCompileCheck        same for the editor script
+Tools/EditorCompileCheck        same for the editor scripts
 ```
 
 Run the checks with the .NET 8 SDK:
@@ -225,6 +273,7 @@ Run the checks with the .NET 8 SDK:
 ```bash
 dotnet test Tests/Kinforge.Sim.Tests
 dotnet build Tools/UnityCompileCheck
+dotnet build Tools/EditorCompileCheck
 KF_LEVEL=7 dotnet run --project Tools/SimLab -c Release -- titan 60 3 -1 2
 ```
 

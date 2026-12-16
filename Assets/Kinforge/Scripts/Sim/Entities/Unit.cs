@@ -205,7 +205,8 @@ namespace Kinforge.Sim
         {
             get
             {
-                float hp = Def.MaxHp * Might * (1f + GearHealth);
+                float hp = (Def.Kind == UnitKind.Rustmaw ? Balance.RustmawHp : Def.MaxHp) * Might * (1f + GearHealth);
+                if (Faction == Faction.Enemy && Def.Kind != UnitKind.Rustmaw) hp *= Balance.EnemyHealthMul;
                 if (Level > 1) hp *= 1f + Balance.LevelHealth * (Level - 1);
                 if (Spec == PathId.Juggernaut) hp *= 1f + PathPower(PathId.Juggernaut);
                 if (Injured) hp *= Balance.InjuredMaxHpMul;

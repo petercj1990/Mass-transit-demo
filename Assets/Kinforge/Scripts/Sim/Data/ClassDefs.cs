@@ -179,76 +179,100 @@ namespace Kinforge.Sim
             AddPath(new PathDef
             {
                 Id = PathId.Bulwark, Role = Role.Tank, Name = "Bulwark", Focus = "shields: soaks hits for itself and the kin before they can wound",
-                Passive = "shields it casts are 20% stronger", AffixText = "shield strength", BasePower = Balance.BulwarkShield,
+                AffixText = "shield strength",
                 Rank1 = AbilityId.BulwarkBarrier, Rank2 = AbilityId.AegisLink,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Juggernaut, Role = Role.Tank, Name = "Juggernaut", Focus = "mitigation and health: a wall that grows into a Titan",
-                Passive = "+10% health and +10 armour", AffixText = "health", BasePower = Balance.JuggernautHealth,
+                AffixText = "health",
                 Rank1 = AbilityId.IronHide, Rank2 = AbilityId.TitanForm,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Lifebinder, Role = Role.Healer, Name = "Lifebinder", Focus = "big direct heals when someone is about to drop",
-                Passive = "direct heals 15% stronger", AffixText = "direct healing", BasePower = Balance.LifebinderHeal,
+                AffixText = "direct healing",
                 Rank1 = AbilityId.Surge, Rank2 = AbilityId.SanctuaryPulse,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Warden, Role = Role.Healer, Name = "Warden", Focus = "wards and heals over time: damage (and wounds) that never land",
-                Passive = "wards, heals over time and Regen Field 20% stronger", AffixText = "wards and heals over time", BasePower = Balance.WardenWard,
+                AffixText = "wards and heals over time",
                 Rank1 = AbilityId.Ward, Rank2 = AbilityId.Renewal,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Reaver, Role = Role.Melee, Name = "Reaver", Focus = "builds combo points with every hit, then spends them in one burst",
-                Passive = "gains combo points; finishers 15% stronger", AffixText = "finisher damage", BasePower = Balance.ReaverFinisher,
+                AffixText = "finisher damage",
                 Rank1 = AbilityId.Eviscerate, Rank2 = AbilityId.BladeFlurry,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Breaker, Role = Role.Melee, Name = "Breaker", Focus = "stuns, roots and slows: keeps enemies where the kin want them",
-                Passive = "stuns, roots and slows last 25% longer", AffixText = "crowd-control duration", BasePower = Balance.BreakerControl,
+                AffixText = "crowd-control duration",
                 Rank1 = AbilityId.SkullCrack, Rank2 = AbilityId.HamstringSweep,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Blight, Role = Role.Siege, Name = "Blight", Focus = "acid and fire that keep eating long after the shot",
-                Passive = "damage over time 25% stronger", AffixText = "damage over time", BasePower = Balance.BlightDot,
+                AffixText = "damage over time",
                 Rank1 = AbilityId.CorrosiveRound, Rank2 = AbilityId.Contagion,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Barrage, Role = Role.Siege, Name = "Barrage", Focus = "cones and blasts that hit whole packs",
-                Passive = "area abilities 15% stronger", AffixText = "area damage", BasePower = Balance.BarrageArea,
+                AffixText = "area damage",
                 Rank1 = AbilityId.ScatterShot, Rank2 = AbilityId.FragGrenade,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Sapper, Role = Role.Warwright, Name = "Sapper", Focus = "traps and earthworks: roots packs and walls off the field",
-                Passive = "ramparts and spike fields 40% tougher and longer-lasting", AffixText = "earthworks", BasePower = Balance.SapperWorks,
+                AffixText = "earthworks",
                 Rank1 = AbilityId.TremorCharge, Rank2 = AbilityId.EarthenBastion,
             });
             AddPath(new PathDef
             {
                 Id = PathId.Artificer, Role = Role.Warwright, Name = "Artificer", Focus = "constructs: turrets, mortars and pylons that fight beside the kin",
-                Passive = "turrets, mortars and pylons 40% stronger and tougher", AffixText = "constructs", BasePower = Balance.ArtificerWorks,
+                AffixText = "constructs",
                 Rank1 = AbilityId.Overcharge, Rank2 = AbilityId.ArcPylon,
             });
 
-            Bonds.Add(new BondDef { Bit = AnvilBit, Name = "Anvil and Hammer", A = PathId.Juggernaut, B = PathId.Breaker,
-                Text = $"+{Balance.BondAnvil:P0} damage to stunned or rooted enemies" });
-            Bonds.Add(new BondDef { Bit = ShieldwallBit, Name = "Shieldwall", A = PathId.Bulwark, B = PathId.Warden,
-                Text = $"all shields and wards {Balance.BondShieldwall:P0} stronger" });
-            Bonds.Add(new BondDef { Bit = OpenWoundsBit, Name = "Open Wounds", A = PathId.Reaver, B = PathId.Blight,
-                Text = $"+{Balance.BondOpenWounds:P0} damage to enemies that are bleeding, burning or corroding" });
-            Bonds.Add(new BondDef { Bit = KillingFieldBit, Name = "Killing Field", A = PathId.Barrage, B = PathId.Sapper,
-                Text = $"area damage +{Balance.BondKillingField:P0} against slowed or rooted enemies" });
-            Bonds.Add(new BondDef { Bit = MendedSteelBit, Name = "Mended Steel", A = PathId.Lifebinder, B = PathId.Juggernaut,
-                Text = $"healing on the Shieldbearer +{Balance.BondMendedSteel:P0}" });
-            Bonds.Add(new BondDef { Bit = SiegeLineBit, Name = "Siege Line", A = PathId.Artificer, B = PathId.Barrage,
-                Text = $"turrets, mortars and pylons deal +{Balance.BondSiegeLine:P0} damage" });
+            Bonds.Add(new BondDef { Bit = AnvilBit, Name = "Anvil and Hammer", A = PathId.Juggernaut, B = PathId.Breaker, });
+            Bonds.Add(new BondDef { Bit = ShieldwallBit, Name = "Shieldwall", A = PathId.Bulwark, B = PathId.Warden, });
+            Bonds.Add(new BondDef { Bit = OpenWoundsBit, Name = "Open Wounds", A = PathId.Reaver, B = PathId.Blight, });
+            Bonds.Add(new BondDef { Bit = KillingFieldBit, Name = "Killing Field", A = PathId.Barrage, B = PathId.Sapper, });
+            Bonds.Add(new BondDef { Bit = MendedSteelBit, Name = "Mended Steel", A = PathId.Lifebinder, B = PathId.Juggernaut, });
+            Bonds.Add(new BondDef { Bit = SiegeLineBit, Name = "Siege Line", A = PathId.Artificer, B = PathId.Barrage, });
+            Refresh();
+        }
+
+        /// <summary>Re-reads path passives and bond strengths from Balance (they are balance-lab knobs).</summary>
+        public static void Refresh()
+        {
+            string Pct(float v) => (v * 100f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+            void P(PathId id, float power, string passive) { PathById[id].BasePower = power; PathById[id].Passive = passive; }
+            P(PathId.Bulwark, Balance.BulwarkShield, $"shields it casts are {Pct(Balance.BulwarkShield)} stronger");
+            P(PathId.Juggernaut, Balance.JuggernautHealth, $"+{Pct(Balance.JuggernautHealth)} health and +{Balance.JuggernautArmor:0} armour");
+            P(PathId.Lifebinder, Balance.LifebinderHeal, $"direct heals {Pct(Balance.LifebinderHeal)} stronger");
+            P(PathId.Warden, Balance.WardenWard, $"wards, heals over time and Regen Field {Pct(Balance.WardenWard)} stronger");
+            P(PathId.Reaver, Balance.ReaverFinisher, $"gains combo points; finishers {Pct(Balance.ReaverFinisher)} stronger");
+            P(PathId.Breaker, Balance.BreakerControl, $"stuns, roots and slows last {Pct(Balance.BreakerControl)} longer");
+            P(PathId.Blight, Balance.BlightDot, $"damage over time {Pct(Balance.BlightDot)} stronger");
+            P(PathId.Barrage, Balance.BarrageArea, $"area abilities {Pct(Balance.BarrageArea)} stronger");
+            P(PathId.Sapper, Balance.SapperWorks, $"ramparts and spike fields {Pct(Balance.SapperWorks)} tougher and longer-lasting");
+            P(PathId.Artificer, Balance.ArtificerWorks, $"turrets, mortars and pylons {Pct(Balance.ArtificerWorks)} stronger and tougher");
+            foreach (var b in Bonds)
+            {
+                switch (b.Bit)
+                {
+                    case AnvilBit: b.Text = $"+{Pct(Balance.BondAnvil)} damage to stunned or rooted enemies"; break;
+                    case ShieldwallBit: b.Text = $"all shields and wards {Pct(Balance.BondShieldwall)} stronger"; break;
+                    case OpenWoundsBit: b.Text = $"+{Pct(Balance.BondOpenWounds)} damage to enemies that are bleeding, burning or corroding"; break;
+                    case KillingFieldBit: b.Text = $"area damage +{Pct(Balance.BondKillingField)} against slowed or rooted enemies"; break;
+                    case MendedSteelBit: b.Text = $"healing on the Shieldbearer +{Pct(Balance.BondMendedSteel)}"; break;
+                    case SiegeLineBit: b.Text = $"turrets, mortars and pylons deal +{Pct(Balance.BondSiegeLine)} damage"; break;
+                }
+            }
         }
 
         private static void AddPath(PathDef p)

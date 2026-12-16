@@ -137,7 +137,7 @@ namespace Kinforge.Sim
                 case UnitKind.Rustmaw: return 1f;
                 default: c = 0.2f; break;
             }
-            return Math.Min(0.9f, c + 0.12f * Math.Max(0, groupTier - 1));
+            return Math.Min(1f, Math.Min(0.9f, c + 0.12f * Math.Max(0, groupTier - 1)) * Balance.DropChanceMul);
         }
 
         /// <summary>Rolls what a fallen enemy dropped (null for nothing). Tougher camps drop better tiers.</summary>

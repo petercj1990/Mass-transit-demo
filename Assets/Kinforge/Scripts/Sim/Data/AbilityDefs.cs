@@ -145,5 +145,11 @@ namespace Kinforge.Sim
         }
 
         private static void Add(AbilityDef def) => Defs[def.Id] = def;
+
+        /// <summary>Re-reads the ability numbers that are balance-lab knobs.</summary>
+        public static void Refresh()
+        {
+            Defs[AbilityId.RustmawSwipe].Power = Balance.RustmawSwipe;
+        }
     }
 }

@@ -1,7 +1,9 @@
 {
     "name": "Kinforge.Editor",
     "rootNamespace": "Kinforge.EditorTools",
-    "references": [],
+    "references": [
+        "Kinforge.Sim"
+    ],
     "includePlatforms": [
         "Editor"
     ],

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Compile-only check of the editor setup script against UnityEditor reference assemblies. -->
+  <!-- Compile-only check of the editor scripts (setup, Balance Lab) against UnityEditor reference assemblies. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
@@ -13,5 +13,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Kinforge/Editor/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The Balance Lab window uses the simulation (Kinforge.Editor.asmdef references Kinforge.Sim). -->
+    <ProjectReference Include="../Kinforge.Sim/Kinforge.Sim.csproj" />
   </ItemGroup>
 </Project>

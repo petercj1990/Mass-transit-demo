@@ -12,6 +12,7 @@ using Kinforge.Sim;
 //   dotnet run -- raid [worlds] [tierA] [tierB] [gear] [dfOnly]   same, in real generated Breach Holds (terrain, walls, hatch);
 //                                                     dfOnly=1 trains only Defensive Formation, like the campaign bot's squads
 //   dotnet run -- trace
+//   dotnet run -- tune raid|camp|campaign|knobs [Knob=value ...]   balance lab with adjustable knobs (see Tune.cs)
 static class Program
 {
     /// <summary>KF_TITAN=0 turns Titan Form off in every world the lab builds (A/B runs).</summary>
@@ -35,6 +36,7 @@ static class Program
             case "gather": GatherTest(); break;
             case "bake": BakeTiming(); break;
             case "campaign": Campaign.Run(Arg(1, 1337), Arg(2, 90), Arg(3, 0) != 0); break;
+            case "tune": return Tune.Run(args);
             case "frames": Frames(args.Length > 1 ? args[1] : "frames.txt", Arg(2, 1), Arg(3, 0), Arg(4, 0), Arg(5, 60)); break;
             case "bossframes": BossFrames(args.Length > 1 ? args[1] : "boss.txt", Arg(2, 500), Arg(3, 3)); break;
             case "titan": TitanAb(Arg(1, 40), Arg(2, 3), Arg(3, 2), Arg(4, 2)); break;
