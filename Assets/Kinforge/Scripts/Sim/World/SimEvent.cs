@@ -40,8 +40,11 @@ namespace Kinforge.Sim
         LevelUp,        // A reached level Value
         Shielded,       // A put a shield of Value on B
         SpoilsTaken,    // A (remains) taken; Value = choice
+        SpoilsRevealed, // A (remains) appeared where a mob fell; Value 1 = it holds something exceptional
         Combo,          // A spent Value combo points on a finisher
         Absorbed,       // B's shield soaked Value damage
+        Defeat,         // A (squad) was wiped out with no team revive left: the run is lost
+        TeamRevive,     // A (squad) was wiped out and a team revive brought everyone home; Value = revives left
     }
 
     public struct SimEvent

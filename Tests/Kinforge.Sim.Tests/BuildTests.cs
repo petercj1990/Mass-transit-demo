@@ -29,8 +29,8 @@ namespace Kinforge.Sim.Tests
 
             // Loot: the gear goes in the pack.
             var looted = near[0];
-            looted.Item ??= Items.Make(w, GearSlot.Head, 2, Role.Tank, PathId.Bulwark);
-            var item = looted.Item;
+            if (looted.Items.Count == 0) looted.Items.Add(Items.Make(w, GearSlot.Head, 2, Role.Tank, PathId.Bulwark));
+            var item = looted.Items[0];
             w.Issue(new PlayerOrder { Type = OrderType.TakeSpoils, TargetId = looted.Id, Arg = (int)SpoilsChoice.Loot });
             // Scrap: materials in the packs.
             w.Issue(new PlayerOrder { Type = OrderType.TakeSpoils, TargetId = near[1].Id, Arg = (int)SpoilsChoice.Scrap });
@@ -59,8 +59,8 @@ namespace Kinforge.Sim.Tests
             Assert.Equal("still fighting", Spoils.Block(w, sq, r, SpoilsChoice.Essence));
             Assert.Empty(Spoils.Near(w, sq));
             sq.InCombat = false;
-            r.Item = null;
-            Assert.Equal("it dropped nothing worth carrying", Spoils.Block(w, sq, r, SpoilsChoice.Loot));
+            r.Items.Clear();
+            Assert.Equal("it dropped no gear", Spoils.Block(w, sq, r, SpoilsChoice.Loot));
 
             // Walk away: the remains rot.
             foreach (var m in sq.Members) m.Pos = new Vec2(200f, 200f);
@@ -111,7 +111,8 @@ namespace Kinforge.Sim.Tests
             Assert.Equal(hp * (1f + Balance.LevelHealth), tank.MaxHp, 2);
             Assert.Equal(mana * (1f + Balance.LevelResource), tank.MaxMana, 2);
             Assert.Contains(w.Reports[0].Lines, l => l.Text == "reached level 2");
-            Assert.Equal(3, w.Remains.Count); // three bodies to pick through
+            var spoils = Assert.Single(w.Remains); // one mob, one cache of spoils
+            Assert.Equal(3, spoils.Bodies);
         }
 
         [Fact]
@@ -291,7 +292,7 @@ namespace Kinforge.Sim.Tests
         public void The_AI_uses_every_path_ability_in_real_fights(PathId tank, PathId healer, PathId melee, PathId siege, PathId ww)
         {
             var cast = new System.Collections.Generic.HashSet<AbilityId>();
-            for (int seed = 1; seed <= 4; seed++)
+            for (int seed = 1; seed <= 8; seed++)
             {
                 var w = Scenarios.Blank(seed);
                 var sq = Scenarios.AddSquad(w, new Vec2(40f, 40f), 2, CommandType.DefensiveFormation);

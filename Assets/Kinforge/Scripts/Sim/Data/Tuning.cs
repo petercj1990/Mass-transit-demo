@@ -92,6 +92,8 @@ namespace Kinforge.Sim
             K(nameof(Balance.LevelHealth), "Health per level", "Max health per field level above 1.", 0f, 0.1f, P);
             K(nameof(Balance.LevelResource), "Mana/stamina per level", "Max mana and stamina per field level above 1.", 0f, 0.15f, P);
             K(nameof(Balance.LevelPower), "Power per level", "Damage and healing per field level above 1.", 0f, 0.08f, P);
+            K(nameof(Balance.LevelUpWoundHeal), "Level-up wound heal", "Each level gained closes this share of a Vhorn's wounds.", 0f, 1f, P);
+            K(nameof(Balance.LevelUpRestore), "Level-up mana/stamina", "Each level gained gives back this share of max mana and stamina.", 0f, 1f, P);
 
             G("Essence and spoils");
             K(nameof(Balance.EssencePerXp), "Essence per body", "Essence from absorbing a body, times its XP value.", 1f, 20f, N);
@@ -104,6 +106,14 @@ namespace Kinforge.Sim
             K(nameof(Balance.Rank2Essence), "Path rank II cost", "Essence for a path's second ability.", 0f, 160f, N, integer: true);
             K(nameof(Balance.RespecEssence), "Respec cost", "Essence to forget a path and pick the other.", 0f, 80f, N, integer: true);
 
+            G("Deep runs (hidden)");
+            K(nameof(Balance.DeepLuckPerMinute), "Luck per minute away", "Hidden luck the kin-band gains per minute away from home (resets at home).", 0f, 0.15f, P);
+            K(nameof(Balance.DeepLuckCap), "Luck cap", "Most hidden luck it can build up. Luck adds essence, upgrades gear tiers and sometimes an extra piece.", 0f, 1.5f, P);
+            K(nameof(Balance.ExceptionalBase), "Exceptional chance", "Chance any piece of gear is exceptional, before luck.", 0f, 0.2f, P);
+            K(nameof(Balance.ExceptionalPerLuck), "Exceptional per luck", "Extra exceptional chance per point of luck.", 0f, 1.5f, P);
+            K(nameof(Balance.ExceptionalMul), "Exceptional strength", "Stats and affix of an exceptional piece.", 1f, 3f, X);
+            K(nameof(Balance.SurgePerLuck), "Essence surge chance", "Chance per point of luck that a mob's essence doubles.", 0f, 2f, P);
+
             G("Gear");
             K(nameof(Balance.WeaponTierDamage), "Weapon damage per tier", "Damage per gear tier above scrap.", 0f, 1f, P);
             K(nameof(Balance.ArmorTierHealth), "Armour health per tier", "Max health per armour tier above scrap.", 0f, 1f, P);
@@ -115,6 +125,14 @@ namespace Kinforge.Sim
             K(nameof(Balance.BulwarkShield), "Bulwark shields", "Shields a Bulwark casts are this much stronger.", 0f, 1f, P);
             K(nameof(Balance.JuggernautHealth), "Juggernaut health", "Juggernaut max health.", 0f, 0.5f, P);
             K(nameof(Balance.JuggernautArmor), "Juggernaut armour", "Juggernaut armour.", 0f, 40f, N);
+            K(nameof(Balance.JuggernautSize), "Juggernaut size", "How much wider a Juggernaut's body is (it blocks more of the field).", 1f, 1.6f, X);
+            K(nameof(Balance.JuggernautMass), "Juggernaut weight", "How much heavier a Juggernaut is: knockbacks move it less.", 1f, 4f, X);
+            K(nameof(Balance.JuggernautSteadfast), "Juggernaut steadfast", "How much shorter stuns, roots and slows on a Juggernaut are.", 0f, 1f, P);
+            K(nameof(Balance.JuggernautBrace), "Juggernaut brace", "How much weaker hits from large enemies (Rockbacks, Rustmaw) are on a Juggernaut.", 0f, 0.8f, P);
+            K(nameof(Balance.BulwarkTauntReach), "Bulwark taunt reach", "Extra Taunt Roar reach against small enemies (metres).", 0f, 8f, N);
+            K(nameof(Balance.BulwarkTauntHold), "Bulwark taunt hold", "How much longer Taunt Roar holds small enemies.", 0f, 2f, P);
+            K(nameof(Balance.BulwarkAuraDps), "Bulwark aura damage", "Damage per second to every small enemy (not Rockbacks or Rustmaw) close around a Bulwark in combat.", 0f, 40f, N);
+            K(nameof(Balance.BulwarkAuraRadius), "Bulwark aura radius", "Reach of the Bulwark aura (metres).", 1f, 8f, N);
             K(nameof(Balance.LifebinderHeal), "Lifebinder heals", "Direct heals.", 0f, 0.8f, P);
             K(nameof(Balance.WardenWard), "Warden wards", "Wards, heals over time and Regen Field.", 0f, 0.8f, P);
             K(nameof(Balance.ReaverFinisher), "Reaver finishers", "Finisher damage.", 0f, 0.8f, P);

@@ -42,6 +42,7 @@ namespace Kinforge.Sim
         public static void Populate(World w, EnemyGroup g)
         {
             g.Members.RemoveAll(m => m.Life != LifeState.Active || m.Removed);
+            Spoils.Forget(g);
             for (int i = 0; i < g.Spec.Count; i++)
             {
                 Vec2 p = g.Home + Vec2.FromAngle(i * 2.4f + g.Id) * (1.5f + i * 0.6f);

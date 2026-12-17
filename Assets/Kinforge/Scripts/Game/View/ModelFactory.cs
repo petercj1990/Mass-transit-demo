@@ -366,13 +366,14 @@ namespace Kinforge.Game
             var go = new GameObject("Remains");
             go.transform.SetParent(parent, false);
             go.transform.position = ToUnity.Ground(w, r.Pos);
-            float size = r.Kind == UnitKind.Rustmaw ? 2.6f : r.Kind == UnitKind.Rockback ? 1.2f : 0.8f;
+            float size = (r.Kind == UnitKind.Rustmaw ? 2.6f : r.Kind == UnitKind.Rockback ? 1.2f : 0.8f) * (1f + 0.15f * Mathf.Min(4, r.Bodies - 1));
             Prim.Ball(go.transform, new Vector3(0f, 0.12f, 0f), new Vector3(size * 1.3f, size * 0.35f, size), Mats.Lit(new Color(0.2f, 0.17f, 0.15f), 0.1f, 0.2f));
-            // Essence wisp, and a glint in the item's tier colour if it dropped gear.
+            // Essence wisp, and a glint in the best piece's colour if the mob dropped gear.
             Prim.Ball(go.transform, new Vector3(0f, 0.5f + size * 0.2f, 0f), Vector3.one * 0.16f, Mats.Glow(new Color(0.78f, 0.62f, 1f), 2.2f), default, false);
-            if (r.Item != null)
+            Item best = r.Items.Count > 0 ? r.Items[0] : null; // sorted best first
+            if (best != null)
             {
-                Color c = r.Item.Tier >= 3 ? new Color(1f, 0.55f, 0.2f) : r.Item.Tier == 2 ? new Color(1f, 0.78f, 0.4f) : new Color(0.85f, 0.85f, 0.8f);
+                Color c = best.Exceptional ? new Color(0.95f, 0.55f, 1f) : best.Tier >= 3 ? new Color(1f, 0.55f, 0.2f) : best.Tier == 2 ? new Color(1f, 0.78f, 0.4f) : new Color(0.85f, 0.85f, 0.8f);
                 Prim.Box(go.transform, new Vector3(size * 0.35f, 0.3f, 0f), new Vector3(0.22f, 0.22f, 0.22f), Mats.Glow(c, 2.5f), new Vector3(45f, 30f, 45f), false);
                 Prim.Tube(go.transform, new Vector3(size * 0.35f, 3f, 0f), new Vector3(0.12f, 3f, 0.12f), Mats.Transparent(new Color(c.r, c.g, c.b, 0.22f)), default, false);
             }

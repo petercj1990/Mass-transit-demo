@@ -160,20 +160,38 @@ namespace Kinforge.Sim
     /// What a fallen enemy leaves: the gear it dropped (if any), the materials it would scrap into and
     /// the essence it holds. The kin-band takes one of the three once the fight is over.
     /// </summary>
+    /// <summary>
+    /// The spoils of one defeated mob: every body's gear, scrap and essence pooled, rolled out of sight
+    /// while the fight goes on and revealed when the last enemy in the mob falls. One choice takes it.
+    /// </summary>
     public sealed class Remains
     {
         public int Id;
         public Vec2 Pos;
+        /// <summary>The mob's most valuable kind (its model and fallback name).</summary>
         public UnitKind Kind;
+        public string Title;
+        public int Bodies;
         public int Tier;
-        public Item Item;
-        public LootEntry[] Scrap;
+        public readonly List<Item> Items = new List<Item>();
+        public LootEntry[] Scrap = new LootEntry[0];
         public int Essence;
+        /// <summary>Hidden deep-run luck doubled the essence.</summary>
+        public bool Surge;
         public float CreatedAt;
         public float AwayTime;
         public bool Removed;
 
-        public string Name => UnitDefs.Get(Kind).Name;
+        // While the mob still stands: where its bodies fell, and which kin-band is fighting it.
+        internal Vec2 PosSum;
+        internal int SquadId;
+
+        public string Name => Title ?? UnitDefs.Get(Kind).Name;
+        public bool HasGear => Items.Count > 0;
+        public bool HasExceptional
+        {
+            get { foreach (var it in Items) if (it.Exceptional) return true; return false; }
+        }
     }
 
     /// <summary>Kin-cores dropped where the kin-band was wiped. The clan carries them home once nobody is left standing.</summary>

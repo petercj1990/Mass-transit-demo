@@ -31,6 +31,8 @@ namespace Kinforge.Sim
         public static float LevelHealth = 0.03f;     // max health per level above 1
         public static float LevelResource = 0.05f;   // max mana and stamina per level above 1
         public static float LevelPower = 0.02f;      // damage and healing per level above 1
+        public static float LevelUpWoundHeal = 0.25f; // each level gained closes this share of a Vhorn's wounds...
+        public static float LevelUpRestore = 0.25f;   // ...and gives back this share of its max mana and stamina
 
         // --- Training: new abilities are learned at the War Hall, while garrisoned ---------------
         public const int SharedLevel = 2;           // each class's third ability
@@ -50,6 +52,15 @@ namespace Kinforge.Sim
         public const float SpoilsLinger = 12f;      // ...for this long
         public const float SpoilsExpire = 180f;
         public const int PackSize = 8;              // items the kin-band can carry; the stash at home is unlimited
+        public const int ItemsPerMob = 3;           // a mob's spoils keep at most this many pieces of gear (the best)
+
+        // --- Deep runs: a hidden luck that grows the longer the kin-band stays out ----------------
+        public static float DeepLuckPerMinute = 0.03f;  // luck gained per minute away from home...
+        public static float DeepLuckCap = 0.6f;         // ...up to this (20 minutes out)
+        public static float ExceptionalBase = 0.02f;    // chance a piece of gear is exceptional, plus...
+        public static float ExceptionalPerLuck = 0.4f;  // ...this much per point of luck
+        public static float ExceptionalMul = 1.5f;      // an exceptional piece's stats and affix
+        public static float SurgePerLuck = 0.5f;        // chance per point of luck that a mob's essence doubles
         public static float EssencePerXp = 5f;       // essence per enemy XP value
         public static float EssenceRestore = 0.12f;  // absorbing essence restores this share of mana and stamina
         public static float ScrapYield = 1.5f;       // scrapping yields this much more than the old automatic loot
@@ -64,6 +75,15 @@ namespace Kinforge.Sim
         public static float BulwarkShield = 0.2f;     // shields cast
         public static float JuggernautHealth = 0.1f;  // max health (and +10 armour)
         public static float JuggernautArmor = 10f;
+        public static float JuggernautSize = 1.2f;      // a Juggernaut's body: wider (blocks more of the field)...
+        public static float JuggernautMass = 2f;        // ...heavier (knockbacks move it less)...
+        public static float JuggernautSteadfast = 0.6f; // ...and stuns, roots and slows on it are this much shorter
+        public static float JuggernautBrace = 0.35f;    // hits from large enemies (Rockbacks, Rustmaw) on a Juggernaut are this much weaker
+        public static float BulwarkTauntReach = 2f;     // Taunt Roar reaches this much further for small enemies...
+        public static float BulwarkTauntHold = 0.5f;    // ...and holds them this much longer
+        public static float BulwarkAuraDps = 5f;       // a weak aura around a Bulwark in combat (before level and weapon)
+        public static float BulwarkAuraRadius = 3.5f;
+        public const float SmallEnemyMass = 2f;         // enemies lighter than this count as small (not Rockbacks or Rustmaw)
         public static float LifebinderHeal = 0.15f;   // direct heals
         public static float WardenWard = 0.2f;        // wards, heals over time and Regen Field
         public static float ReaverFinisher = 0.15f;   // finisher damage

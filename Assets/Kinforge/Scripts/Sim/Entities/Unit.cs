@@ -263,7 +263,23 @@ namespace Kinforge.Sim
             Stamina = Math.Max(0f, Stamina - amount);
             LastExertTime = now;
         }
-        public float Mass => TitanT > 0f ? Def.Mass + (Balance.TitanMass - Def.Mass) * TitanT : Def.Mass;
+        public float Mass
+        {
+            get
+            {
+                float m = Spec == PathId.Juggernaut ? Def.Mass * Balance.JuggernautMass : Def.Mass;
+                return TitanT > 0f ? m + (Balance.TitanMass - m) * TitanT : m;
+            }
+        }
+
+        /// <summary>Body size before Titan Form: a Juggernaut takes up more of the field.</summary>
+        public float BodyRadius => Spec == PathId.Juggernaut ? Def.Radius * Balance.JuggernautSize : Def.Radius;
+
+        /// <summary>Multiplier on stuns, roots and slows this unit suffers (a Juggernaut shrugs them off).</summary>
+        public float ControlTaken => Spec == PathId.Juggernaut ? 1f - Balance.JuggernautSteadfast : 1f;
+
+        /// <summary>Bulwark aura pulse timer.</summary>
+        public float AuraTimer;
         public float ThreatMul => TitanT > 0f ? Def.ThreatMul * (1f + (Balance.TitanThreatMul - 1f) * TitanT) : Def.ThreatMul;
         /// <summary>Visual height multiplier, for the view and HUD anchors.</summary>
         public float HeightMul => 1f + (Balance.TitanHeightMul - 1f) * TitanT;
@@ -317,7 +333,7 @@ namespace Kinforge.Sim
         }
 
         public ToolKind Tool => Gear[(int)GearSlot.Tool]?.Tool ?? ToolKind.None;
-        public float ToolPower => 1f + Balance.ToolPowerPerTier * ((Gear[(int)GearSlot.Tool]?.Tier ?? 1) - 1);
+        public float ToolPower => 1f + (Gear[(int)GearSlot.Tool]?.ToolBonus ?? 0f);
 
         /// <summary>Knows an ability: from its class kit, training or its tool.</summary>
         public bool Knows(AbilityId id)

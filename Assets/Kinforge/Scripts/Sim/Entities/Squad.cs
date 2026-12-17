@@ -53,6 +53,8 @@ namespace Kinforge.Sim
         // with the kin-band (into the stash and the War Hall) or are lost if it is wiped.
         public readonly List<Item> Pack = new List<Item>();
         public float Essence;
+        /// <summary>Seconds since the kin-band was last at home. Quietly improves the spoils (never shown).</summary>
+        public float AwayTime;
         /// <summary>Bonds between members' paths (bits of ClassDefs.Bonds); refreshed when paths change.</summary>
         public int BondMask;
 
@@ -190,6 +192,8 @@ namespace Kinforge.Sim
         public bool IsBossGroup;
         public bool IsWarParty;
         public int Tier;
+        /// <summary>Spoils of the members already killed, kept hidden until the whole mob falls.</summary>
+        public Remains PendingSpoils;
         public float ClearedAt = -1f;
         public float EngagedAt;
         public int HuntSquadId;

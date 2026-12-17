@@ -381,7 +381,7 @@ namespace Kinforge.Sim
         {
             var w = c.W;
             if (w.Boss == null || !w.Boss.ClashReady(w)) return false;
-            float grownR = c.U.Def.Radius * Balance.TitanScale;
+            float grownR = c.U.BodyRadius * Balance.TitanScale;
             float grownSpeed = Math.Max(0.5f, UnitMotor.BaseSpeed(c.U) * Balance.TitanSpeedMul);
             // Time left once the cast is done and the next think has picked "Hold the line".
             float overhead = AbilityDefs.Get(AbilityId.TitanForm).CastTime + Balance.ThinkInterval * Balance.Dt + 0.2f;

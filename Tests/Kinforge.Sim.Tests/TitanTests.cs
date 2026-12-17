@@ -57,7 +57,7 @@ namespace Kinforge.Sim.Tests
             GrowFully(w, tank);
 
             Assert.Equal(1f, tank.TitanT);
-            Assert.Equal(tank.Def.Radius * Balance.TitanScale, tank.Radius, 3);
+            Assert.Equal(tank.BodyRadius * Balance.TitanScale, tank.Radius, 3);
             Assert.Equal(hp0 * Balance.TitanHpMul, tank.MaxHp, 2);
             Assert.Equal(0.5f, tank.HpFraction, 2);
             Assert.Equal(armor0 + Balance.TitanArmor, tank.Armor, 2);
@@ -69,7 +69,7 @@ namespace Kinforge.Sim.Tests
             for (int i = 0; i < 20 * 16; i++) Titan.Tick(w, tank, Balance.Dt);
             Assert.Equal(0f, tank.TitanTime);
             Assert.Equal(0f, tank.TitanT);
-            Assert.Equal(tank.Def.Radius, tank.Radius);
+            Assert.Equal(tank.BodyRadius, tank.Radius);
             Assert.Equal(hp0, tank.MaxHp, 2);
             Assert.Equal(0.5f, tank.HpFraction, 2);
             Assert.Null(Titan.CheckInvariants(w));
@@ -84,7 +84,7 @@ namespace Kinforge.Sim.Tests
             tank.Squad.InCombat = false;
             for (int i = 0; i < 20 * 3; i++) Titan.Tick(w, tank, Balance.Dt);
             Assert.Equal(0f, tank.TitanT);
-            Assert.Equal(tank.Def.Radius, tank.Radius);
+            Assert.Equal(tank.BodyRadius, tank.Radius);
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace Kinforge.Sim.Tests
             Assert.Equal(LifeState.Downed, tank.Life);
             Assert.Equal(0f, tank.TitanT);
             Assert.Equal(0f, tank.TitanTime);
-            Assert.Equal(tank.Def.Radius, tank.Radius);
+            Assert.Equal(tank.BodyRadius, tank.Radius);
             Combat.Revive(w, tank, Balance.StabilizeHpFraction, mender);
             // Revived at normal size; wounds from the huge hit cap how far it comes back.
             Assert.Equal(System.Math.Min(tank.MaxHp * Balance.StabilizeHpFraction, tank.HealCap), tank.Hp, 2);
@@ -142,7 +142,7 @@ namespace Kinforge.Sim.Tests
             SquadSystem.Garrison(w, sq);
             Assert.True(tank.Garrisoned);
             Assert.Equal(0f, tank.TitanT);
-            Assert.Equal(tank.Def.Radius, tank.Radius);
+            Assert.Equal(tank.BodyRadius, tank.Radius);
             Assert.Null(Titan.CheckInvariants(w));
         }
 
@@ -170,10 +170,10 @@ namespace Kinforge.Sim.Tests
             GrowFully(w, tank);
             Combat.Knockback(w, tank, Vec2.Forward, 3.5f);
             float grown = tank.ForcedTime * tank.ForcedVel.Length;
-            Assert.Equal(3.5f, normal, 2);
-            Assert.True(grown < normal / 3.4f, $"grown knockback {grown}");
+            Assert.Equal(3.5f / (Balance.JuggernautMass * tank.Def.Mass / 2.5f), normal, 2); // a Juggernaut is already heavy
+            Assert.True(grown < 3.5f / 3.4f, $"grown knockback {grown}");
             Combat.Stun(w, tank, 1f);
-            Assert.Equal(Balance.TitanStunMul, tank.Status.StunTime, 3);
+            Assert.Equal(Balance.TitanStunMul * (1f - Balance.JuggernautSteadfast), tank.Status.StunTime, 3);
         }
 
         [Fact]
@@ -314,7 +314,7 @@ namespace Kinforge.Sim.Tests
                 float taken = before[kin[i].Id] - kin[i].Hp;
                 Assert.Equal(i < Balance.TitanShelterCap ? full * Balance.TitanShelterMul : full, taken, 1);
             }
-            Assert.Equal(full, before[tank.Id] - tank.Hp, 1);
+            Assert.Equal(full * (1f - Balance.JuggernautBrace), before[tank.Id] - tank.Hp, 1); // braced against Rustmaw
             Assert.Equal(Balance.TitanShelterCap, w.Events.Count(e => e.Type == SimEventType.TitanShelter));
         }
 

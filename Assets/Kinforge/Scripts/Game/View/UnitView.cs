@@ -135,6 +135,7 @@ namespace Kinforge.Game
             Model.Rig.localRotation = Quaternion.Euler(euler);
             float pulse = 1f + _hurt * 0.06f;
             float baseScale = u.Kind == UnitKind.Shieldbearer ? 1.08f : (u.Kind == UnitKind.ScrapHound ? 0.72f : 1f);
+            if (u.Spec == PathId.Juggernaut) baseScale *= Balance.JuggernautSize; // the Juggernaut looks as big as it is
             float grow = _titanGrowing ? EaseOutBack(_titanVis) : _titanVis * _titanVis * (3f - 2f * _titanVis);
             float titan = 1f + (Balance.TitanHeightMul - 1f) * grow;
             float flex = _flex > 0f ? 1f + 0.25f * Mathf.Sin((1f - _flex) * Mathf.PI) : 1f;

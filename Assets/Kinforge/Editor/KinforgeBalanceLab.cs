@@ -251,6 +251,7 @@ namespace Kinforge.EditorTools
                 {
                     s.CampaignMinutes = EditorGUILayout.IntSlider(new GUIContent("Time limit (min)"), s.CampaignMinutes, 30, 180);
                     s.ReadyLevel = EditorGUILayout.IntSlider(new GUIContent("Raids at level", "Lowest field level before the bot raids."), s.ReadyLevel, 3, Balance.MaxLevel);
+                    s.WipeEndsRun = EditorGUILayout.Toggle(new GUIContent("A wipe ends the run", "The game's rule. Off: a wiped band recovers at the Kin Cradle, as it used to."), s.WipeEndsRun);
                 }
                 Paths(s);
                 EditorGUI.indentLevel--;

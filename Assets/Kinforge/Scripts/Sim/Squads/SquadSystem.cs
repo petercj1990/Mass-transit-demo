@@ -407,6 +407,9 @@ namespace Kinforge.Sim
 
         public static void Garrison(World w, Squad sq)
         {
+            // Reaching home ends a fight the kin-band ran from: the downed get up (and come in with everyone else)
+            // rather than lying in the field forever.
+            if (sq.InCombat || sq.Fight != null) EndFight(w, sq, false);
             sq.Garrisoned = true;
             sq.Task = SquadTask.Idle;
             sq.InCombat = false;

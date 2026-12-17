@@ -42,7 +42,11 @@ namespace Kinforge.Sim
                 if (tu.Kind == UnitKind.Rustmaw && w.Boss != null) mult *= w.Boss.DamageTakenMultiplier(w, src, flags);
             }
             if (tu != null && tu.DrTime > 0f) mult *= 1f - tu.DrPct;
-            if (owner != null && owner.Faction == Faction.Enemy) mult *= owner.Might * (owner.Kind == UnitKind.Rustmaw ? 1f : Balance.EnemyDamageMul);
+            if (owner != null && owner.Faction == Faction.Enemy)
+            {
+                mult *= owner.Might * (owner.Kind == UnitKind.Rustmaw ? 1f : Balance.EnemyDamageMul);
+                if (tu != null && tu.Spec == PathId.Juggernaut && !IsSmall(owner)) mult *= 1f - Balance.JuggernautBrace; // braced against heavies
+            }
 
             if (type == DamageType.Kinetic) mult *= Balance.ArmorConstant / (Balance.ArmorConstant + target.Armor);
 
@@ -167,6 +171,7 @@ namespace Kinforge.Sim
         {
             if (u == null || u.Life != LifeState.Active) return;
             if (u.Kind == UnitKind.Rustmaw) seconds *= 0.4f;
+            seconds *= u.ControlTaken;
             u.Status.SlowPct = Math.Max(u.Status.SlowTime > 0f ? u.Status.SlowPct : 0f, pct);
             u.Status.SlowTime = Math.Max(u.Status.SlowTime, seconds);
         }
@@ -266,6 +271,7 @@ namespace Kinforge.Sim
             if (u == null || u.Life != LifeState.Active) return;
             if (u.Kind == UnitKind.Rustmaw) seconds *= 0.4f;
             if (u.TitanT > 0f) seconds *= 1f - (1f - Balance.TitanStunMul) * u.TitanT;
+            seconds *= u.ControlTaken;
             u.Status.StunTime = Math.Max(u.Status.StunTime, seconds);
             Interrupt(w, u);
         }
@@ -274,6 +280,7 @@ namespace Kinforge.Sim
         {
             if (u == null || u.Life != LifeState.Active) return;
             if (u.Kind == UnitKind.Rustmaw) seconds *= 0.4f;
+            seconds *= u.ControlTaken;
             u.Status.RootTime = Math.Max(u.Status.RootTime, seconds);
         }
 
@@ -289,6 +296,20 @@ namespace Kinforge.Sim
             if (u.Action == UnitAction.Windup || u.Action == UnitAction.Casting) Interrupt(w, u);
             w.Emit(SimEventType.Knockback, 0, u.Id, u.Pos, dist);
         }
+
+        /// <summary>Bulwark aura: a weak pulse on every small enemy close around the tank (it also draws their threat).</summary>
+        public static void BulwarkAura(World w, Unit u, float seconds)
+        {
+            var hits = w.AbilityScratch;
+            w.QueryUnits(u.Pos, Balance.BulwarkAuraRadius, Faction.Enemy, hits);
+            float dmg = Balance.BulwarkAuraDps * seconds * u.DamageMultiplier;
+            foreach (var e in hits)
+            {
+                if (e.IsTargetable && IsSmall(e)) Deal(w, u, e, dmg, DamageType.Kinetic, HitFlags.Area | HitFlags.Ability);
+            }
+        }
+
+        public static bool IsSmall(Unit enemy) => enemy.Def.Mass < Balance.SmallEnemyMass;
 
         public static void Taunt(World w, Unit enemy, Unit by, float duration)
         {
@@ -466,6 +487,35 @@ namespace Kinforge.Sim
             }
             if (!anyInField) return;
 
+            // A team revive (from beating a boss) carries everyone home whole; only the haul is lost.
+            if (w.WipeEndsRun && w.Base != null && w.Base.TeamRevives > 0)
+            {
+                w.Base.TeamRevives--;
+                foreach (var m in sq.Members)
+                {
+                    if (m.Life == LifeState.Downed && m.Fight != null) m.Fight.Died = true;
+                }
+                Spoils.LoseHaul(w, sq);
+                sq.Task = SquadTask.Idle;
+                SquadSystem.EndFight(w, sq, true);
+                Vec2 door = w.Base.CradleDoor();
+                foreach (var m in sq.Members)
+                {
+                    m.CarriedCores.Clear();
+                    if (m.Life != LifeState.Active) Regrow(w, m, w.Nav != null ? w.Nav.NearestWalkable(door + PlayerUnits.FormationOffset(m.Kind, Vec2.Forward, 1.6f)) : door);
+                }
+                w.Base.CradleQueue.RemoveAll(id => sq.Members.Exists(m => m.Id == id));
+                if (w.Base.Regrowing != 0 && sq.Members.Exists(m => m.Id == w.Base.Regrowing)) w.Base.Regrowing = 0;
+                foreach (var c in w.Caches)
+                {
+                    c.UnitIds.RemoveAll(id => sq.Members.Exists(m => m.Id == id));
+                    if (c.UnitIds.Count == 0) c.Removed = true;
+                }
+                w.Emit(SimEventType.TeamRevive, sq.Id, 0, door, w.Base.TeamRevives);
+                w.Alert($"{sq.Name} was wiped out, but the boss's ember carried them home: everyone is regrown at the Kin Cradle. The pack and its essence are lost.", door, 3);
+                return;
+            }
+
             sq.Wiped = true;
             var cores = new List<int>();
             foreach (var m in sq.Members)
@@ -492,6 +542,16 @@ namespace Kinforge.Sim
             Spoils.LoseHaul(w, sq);
             sq.Task = SquadTask.Idle;
             SquadSystem.EndFight(w, sq, true);
+            bool allDown = true;
+            foreach (var s in w.Squads) allDown &= s.Wiped;
+            if (w.WipeEndsRun && allDown)
+            {
+                w.Defeat = true;
+                w.DefeatAt = w.Time;
+                w.Emit(SimEventType.Defeat, sq.Id, 0, cache?.Pos ?? sq.Anchor);
+                w.Alert($"{sq.Name} was wiped out. The run is lost.", cache?.Pos ?? sq.Anchor, 3);
+                return;
+            }
             w.Alert($"{sq.Name} was wiped out! The clan will carry their kin-cores home to the Kin Cradle.", cache?.Pos ?? sq.Anchor, 2);
         }
 
@@ -566,11 +626,11 @@ namespace Kinforge.Sim
                 Unit near = w.NearestUnit(u.Pos, Faction.Player, 25f);
                 squad = near?.Squad;
             }
-            // What it leaves is the commander's call once the fight is over (loot, scrap or essence),
+            // What it leaves joins its mob's hidden spoils (the commander's call once the whole mob is down),
             // and the kill is worth field XP to everyone who sees the fight through.
             if (squad != null)
             {
-                Spoils.Create(w, u);
+                Spoils.AddBody(w, u, squad);
                 if (squad.Fight != null) squad.Fight.FieldXp += Spoils.KillXp(u);
                 else
                 {

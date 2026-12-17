@@ -66,6 +66,11 @@ namespace Kinforge.Sim
 
         public bool Victory;
         public float VictoryAt = -1f;
+        /// <summary>The kin-band was wiped out with no team revive in hand: the run is lost.</summary>
+        public bool Defeat;
+        public float DefeatAt = -1f;
+        /// <summary>A wipe ends the run (per world, so tests of the old Cradle recovery can still switch it off).</summary>
+        public bool WipeEndsRun = true;
         public int InspectedUnitId;
         public bool RevealMap;
         /// <summary>Switch for A/B balance runs: false and no Shieldbearer ever grows (per world, so tests can run in parallel).</summary>
@@ -294,6 +299,7 @@ namespace Kinforge.Sim
             StatusSystem.Update(this);
             UpdateTelegraphs();
             Spoils.Update(this);
+            Spoils.TrackAway(this);
             Base?.Update(this);
             Director?.Update(this);
             Cleanup();

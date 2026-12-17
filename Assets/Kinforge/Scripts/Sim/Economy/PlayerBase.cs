@@ -69,6 +69,8 @@ namespace Kinforge.Sim
 
         /// <summary>Banked essence: spent at the War Hall to train abilities.</summary>
         public float Essence;
+        /// <summary>Earned by beating a biome boss: the next wipe brings the whole kin-band home instead of ending the run.</summary>
+        public int TeamRevives;
         /// <summary>Gear at home. The kin-band's pack empties into it whenever they come back.</summary>
         public readonly List<Item> Stash = new List<Item>();
         public readonly List<TrainJob> Training = new List<TrainJob>();
@@ -278,20 +280,27 @@ namespace Kinforge.Sim
         }
 
         /// <summary>Whether anyone in the kin-band is still below ferrite in the weapon (or any armour) slot.</summary>
+        /// <summary>
+        /// A slot below ferrite whose wearer would rather have plain ferrite (not a looted piece with a bonus
+        /// they'd keep anyway), so the bench never makes gear nobody will wear.
+        /// </summary>
+        public static bool WantsFerrite(Unit m, GearSlot slot)
+        {
+            if ((m.Gear[(int)slot]?.Tier ?? 1) >= 2) return false;
+            return Items.Gain(m, new Item { Slot = slot, Tier = 2, Role = m.Role }) > 0f;
+        }
+
         public static bool NeedsFerrite(Squad sq, bool weapons)
         {
             foreach (var m in sq.Members)
             {
                 if (weapons)
                 {
-                    if ((m.Gear[(int)GearSlot.Weapon]?.Tier ?? 1) < 2) return true;
+                    if (WantsFerrite(m, GearSlot.Weapon)) return true;
                 }
                 else
                 {
-                    for (int s = 0; s < 3; s++)
-                    {
-                        if ((m.Gear[s]?.Tier ?? 1) < 2) return true;
-                    }
+                    if (WantsFerrite(m, GearSlot.Head) || WantsFerrite(m, GearSlot.Chest) || WantsFerrite(m, GearSlot.Legs)) return true;
                 }
             }
             return false;
@@ -468,15 +477,15 @@ namespace Kinforge.Sim
                 case BenchJob.Armor:
                     if (sq != null)
                     {
-                        // Plain ferrite for every slot still below it; anyone who'd rather keep a looted
-                        // affix piece gets the new one in the stash instead.
+                        // Plain ferrite for every slot below it whose wearer would rather have it (a looted piece
+                        // with a bonus they'd keep is left alone).
                         int made = 0, worn = 0;
                         foreach (var m in sq.Members)
                         {
                             foreach (var slot in Items.Slots)
                             {
                                 bool want = Bench == BenchJob.Weapons ? slot == GearSlot.Weapon : (slot == GearSlot.Head || slot == GearSlot.Chest || slot == GearSlot.Legs);
-                                if (!want || (m.Gear[(int)slot]?.Tier ?? 1) >= 2) continue;
+                                if (!want || !WantsFerrite(m, slot)) continue;
                                 var it = Items.Make(w, slot, 2, m.Role);
                                 made++;
                                 if (Items.Gain(m, it) > 0f)

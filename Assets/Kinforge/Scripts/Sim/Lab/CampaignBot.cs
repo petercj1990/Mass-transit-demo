@@ -39,7 +39,11 @@ namespace Kinforge.Sim
         public readonly Dictionary<string, float> Milestones = new Dictionary<string, float>();
 
         public int Looted, Scrapped, Absorbed, Equipped;
-        public int Raids, TripsHome;
+        public int Raids, TripsHome, Retreats;
+        /// <summary>The band falls back once this few are left standing (a wipe ends the run).</summary>
+        public int RetreatAt = 2;
+        /// <summary>While training still needs essence, a mob is looted only if its gear is worth this much per essence given up.</summary>
+        public float LootPerEssence = 0.4f;
         public int TitanRises, TitanClashes, TitanShelters, TitanViolations;
         public bool Raiding => _raiding;
         public int Ticks => _t;
@@ -71,7 +75,7 @@ namespace Kinforge.Sim
         public bool Run(int maxMinutes, Func<bool> stop = null)
         {
             int maxTicks = maxMinutes * 60 * 20;
-            while (_t < maxTicks && !W.Victory)
+            while (_t < maxTicks && !W.Victory && !W.Defeat)
             {
                 Step();
                 if (stop != null && _t % 20 == 0 && stop()) break;
@@ -138,6 +142,12 @@ namespace Kinforge.Sim
                 Mile("Victory", true);
                 return;
             }
+            if (w.Defeat)
+            {
+                Mile("Defeat", true);
+                return;
+            }
+            if (t % 10 == 0) Retreat(Band);
 
             var band = Band;
             Mile("War Hall 2", w.Base.WarHallLevel >= 2);
@@ -347,6 +357,34 @@ namespace Kinforge.Sim
             }
         }
 
+        /// <summary>
+        /// Cut your losses: with the fight going badly, run for home. A wipe ends the run, so a commander
+        /// would rather leave the fallen behind (their kin-cores ride home with the survivors).
+        /// </summary>
+        private void Retreat(Squad sq)
+        {
+            if (sq == null || !sq.InCombat || sq.Wiped || sq.Task == SquadTask.Garrison) return;
+            int standing = 0;
+            float hp = 0f, max = 0f;
+            foreach (var m in sq.Members)
+            {
+                max += m.MaxHp;
+                if (m.Life != LifeState.Active) continue;
+                standing++;
+                hp += m.Hp;
+            }
+            if (standing > RetreatAt && hp > 0.2f * max) return;
+            W.Issue(new PlayerOrder { Type = OrderType.Garrison, Squads = { sq.Id } });
+            Retreats++;
+            if (_raiding)
+            {
+                _raiding = false;
+                _lastCmd = CommandType.DefensiveFormation;
+                W.Issue(new PlayerOrder { Type = OrderType.SetCommand, Command = CommandType.DefensiveFormation, Squads = { sq.Id } });
+            }
+            Say($"{sq.Name} retreats ({standing} standing, {hp / max:P0} health)");
+        }
+
         private bool CanTrainSomething(Squad sq)
         {
             foreach (var m in sq.Members)
@@ -401,8 +439,8 @@ namespace Kinforge.Sim
         }
 
         /// <summary>
-        /// Picks through nearby remains (gear a member would wear > scrap the kin-band is short of > essence
-        /// training still needs > scrap) and puts on any upgrade in the pack or, at home, the stash.
+        /// Makes the one choice for each defeated mob's spoils (gear worth wearing > scrap the kin-band is short
+        /// of > essence training still needs > scrap) and puts on any upgrade in the pack or, at home, the stash.
         /// </summary>
         private void Loot(Squad sq)
         {
@@ -412,9 +450,17 @@ namespace Kinforge.Sim
             foreach (var r in Spoils.Near(w, sq))
             {
                 SpoilsChoice pick;
-                Unit wearer = r.Item != null ? sq.Members.Where(m => r.Item.Fits(m)).OrderByDescending(m => Items.Gain(m, r.Item)).FirstOrDefault() : null;
+                // What the gear is worth: each piece's best upgrade for someone who could wear it.
+                float gearValue = 0f;
+                foreach (var it in r.Items)
+                {
+                    float best = sq.Members.Where(m => it.Fits(m)).Select(m => Items.Gain(m, it)).DefaultIfEmpty(0f).Max();
+                    if (best > 1f) gearValue += best;
+                }
                 bool hideShort = r.Scrap.Any(l => l.Kind == ResourceKind.Hide) && w.Stock[ResourceKind.Hide] + sq.CarryLoad < 40f;
-                if (wearer != null && Items.Gain(wearer, r.Item) > 2f && sq.Pack.Count < Balance.PackSize) pick = SpoilsChoice.Loot;
+                // A whole mob's essence is a lot to give up: the gear has to be worth it while training still needs essence.
+                float bar = essenceWanted > 0f ? Math.Max(2f, r.Essence * LootPerEssence) : 2f;
+                if (gearValue > bar && Spoils.Block(w, sq, r, SpoilsChoice.Loot) == null) pick = SpoilsChoice.Loot;
                 else if (hideShort && (essenceWanted <= 0f || w.Stock[ResourceKind.Hide] < 15f)) pick = SpoilsChoice.Scrap;
                 else if (essenceWanted > 0f) pick = SpoilsChoice.Essence;
                 else pick = SpoilsChoice.Scrap;
@@ -423,7 +469,7 @@ namespace Kinforge.Sim
                 else if (pick == SpoilsChoice.Scrap) Scrapped++;
                 else Absorbed++;
                 w.Issue(new PlayerOrder { Type = OrderType.TakeSpoils, TargetId = r.Id, Arg = (int)pick, Squads = { sq.Id } });
-                if (Verbose) Say($"spoils: {pick} the {r.Name}{(pick == SpoilsChoice.Loot ? " (" + r.Item.Name + " for " + wearer.Name + ")" : "")}");
+                if (Verbose) Say($"spoils: {pick} the {r.Name} ({r.Bodies} bodies){(pick == SpoilsChoice.Loot ? ": " + string.Join(", ", r.Items.Select(i => i.Name)) : pick == SpoilsChoice.Essence ? $": {r.Essence} essence" : "")}");
             }
             bool home = Orders.AtHome(w, sq);
             var pool = home ? sq.Pack.Concat(w.Base.Stash).ToList() : sq.Pack.ToList();

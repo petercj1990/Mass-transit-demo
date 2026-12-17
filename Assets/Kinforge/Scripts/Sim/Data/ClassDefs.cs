@@ -178,13 +178,13 @@ namespace Kinforge.Sim
         {
             AddPath(new PathDef
             {
-                Id = PathId.Bulwark, Role = Role.Tank, Name = "Bulwark", Focus = "shields: soaks hits for itself and the kin before they can wound",
+                Id = PathId.Bulwark, Role = Role.Tank, Name = "Bulwark", Focus = "shields and crowd-keeping: soaks hits for the kin and holds packs of small enemies",
                 AffixText = "shield strength",
                 Rank1 = AbilityId.BulwarkBarrier, Rank2 = AbilityId.AegisLink,
             });
             AddPath(new PathDef
             {
-                Id = PathId.Juggernaut, Role = Role.Tank, Name = "Juggernaut", Focus = "mitigation and health: a wall that grows into a Titan",
+                Id = PathId.Juggernaut, Role = Role.Tank, Name = "Juggernaut", Focus = "an immovable wall: big, heavy, hard to control, and grows into a Titan",
                 AffixText = "health",
                 Rank1 = AbilityId.IronHide, Rank2 = AbilityId.TitanForm,
             });
@@ -251,8 +251,11 @@ namespace Kinforge.Sim
         {
             string Pct(float v) => (v * 100f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
             void P(PathId id, float power, string passive) { PathById[id].BasePower = power; PathById[id].Passive = passive; }
-            P(PathId.Bulwark, Balance.BulwarkShield, $"shields it casts are {Pct(Balance.BulwarkShield)} stronger");
-            P(PathId.Juggernaut, Balance.JuggernautHealth, $"+{Pct(Balance.JuggernautHealth)} health and +{Balance.JuggernautArmor:0} armour");
+            P(PathId.Bulwark, Balance.BulwarkShield, $"shields it casts are {Pct(Balance.BulwarkShield)} stronger; Taunt Roar reaches small enemies {Balance.BulwarkTauntReach:0.#} m further " +
+                $"and holds them {Pct(Balance.BulwarkTauntHold)} longer; a weak aura hits small enemies within {Balance.BulwarkAuraRadius:0.#} m ({Balance.BulwarkAuraDps:0} per second)");
+            P(PathId.Juggernaut, Balance.JuggernautHealth, $"+{Pct(Balance.JuggernautHealth)} health and +{Balance.JuggernautArmor:0} armour; {Pct(Balance.JuggernautSize - 1f)} bigger and " +
+                $"{Balance.JuggernautMass:0.#}x heavier (hard to knock around); stuns, roots and slows on it {Pct(Balance.JuggernautSteadfast)} shorter; " +
+                $"hits from large enemies (Rockbacks, Rustmaw) {Pct(Balance.JuggernautBrace)} weaker");
             P(PathId.Lifebinder, Balance.LifebinderHeal, $"direct heals {Pct(Balance.LifebinderHeal)} stronger");
             P(PathId.Warden, Balance.WardenWard, $"wards, heals over time and Regen Field {Pct(Balance.WardenWard)} stronger");
             P(PathId.Reaver, Balance.ReaverFinisher, $"gains combo points; finishers {Pct(Balance.ReaverFinisher)} stronger");

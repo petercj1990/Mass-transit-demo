@@ -36,12 +36,12 @@ static class Campaign
         bot.Run(maxMinutes);
 
         var w = bot.W;
-        Console.WriteLine($"Seed {seed}: {(w.Victory ? "VICTORY" : "no victory")} at {(int)w.Time / 60}:{(int)w.Time % 60:00}. Stock: " +
+        Console.WriteLine($"Seed {seed}: {(w.Victory ? "VICTORY" : w.Defeat ? "DEFEAT (wiped)" : "no victory")} at {(int)w.Time / 60}:{(int)w.Time % 60:00}. Stock: " +
                           string.Join(", ", Enumerable.Range(0, 6).Select(i => $"{(ResourceKind)i}={w.Stock.Amounts[i]:0}")));
         foreach (var l in bot.Log.Where(l => (l.Contains("MILESTONE") && !l.Contains("First raid") && !l.Contains("MILESTONE Victory")) || l.Contains("TITAN") || l.Contains("RAID") || l.Contains("raid failed") || l.Contains("buy") || (Verbose && l.Contains("train "))))
             Console.WriteLine("  " + l);
         int deaths = w.Squads.Sum(s => s.Members.Count(m => m.Life == LifeState.Dead));
-        Console.WriteLine($"  fights {w.Reports.Count}, wipes {w.Reports.Count(r => r.Result == "Squad wiped")}, dead now {deaths}, trips home to heal {bot.TripsHome}");
+        Console.WriteLine($"  fights {w.Reports.Count}, wipes {w.Reports.Count(r => r.Result == "Squad wiped")}, dead now {deaths}, trips home to heal {bot.TripsHome}, retreats {bot.Retreats}");
         var band = w.Squads[0];
         Console.WriteLine($"  spoils: looted {bot.Looted}, scrapped {bot.Scrapped}, essence {bot.Absorbed}, equips {bot.Equipped}; essence banked {w.Base.Essence:0}, stash {w.Base.Stash.Count}");
         Console.WriteLine("  build: " + string.Join(", ", band.Members.Select(m => $"{m.Def.Name} L{m.Level} {m.Spec} [{string.Join(" ", m.Gear.Select(g => g == null ? "-" : g.Tier + (g.Path != PathId.None ? "*" : "")))}]")) + $"  bonds {band.BondMask}");

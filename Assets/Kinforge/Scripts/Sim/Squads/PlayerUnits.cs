@@ -126,6 +126,7 @@ namespace Kinforge.Sim
             {
                 float hp = u.HpFraction;
                 u.Spec = path;
+                if (u.TitanT <= 0f) u.Radius = u.BodyRadius;
                 if (u.Life == LifeState.Active) u.Hp = u.MaxHp * hp;
             }
             u.Trained.Add(id);
@@ -146,6 +147,7 @@ namespace Kinforge.Sim
             u.Trained.Remove(p.Rank1);
             u.Trained.Remove(p.Rank2);
             u.Spec = PathId.None;
+            u.Radius = u.BodyRadius;
             u.Combo = 0;
             if (u.Life == LifeState.Active) u.Hp = u.MaxHp * hp;
             RebuildAbilities(u);
@@ -189,7 +191,10 @@ namespace Kinforge.Sim
             return 1;
         }
 
-        /// <summary>Adds XP and returns how many levels the unit gained (health, mana and stamina keep their fractions).</summary>
+        /// <summary>
+        /// Adds XP and returns how many levels the unit gained. Health keeps its fraction; each level gained also
+        /// closes some wounds and gives back some mana and stamina.
+        /// </summary>
         public static int AddXp(World w, Unit u, float xp)
         {
             if (xp <= 0f) return 0;
@@ -198,6 +203,15 @@ namespace Kinforge.Sim
             int after = Math.Min(Balance.MaxLevel, LevelForXp(u.Xp));
             if (after <= before) return 0;
             SetLevel(u, after);
+            if (u.Life != LifeState.Dead)
+            {
+                for (int i = before; i < after; i++)
+                {
+                    u.Wound *= 1f - Balance.LevelUpWoundHeal;
+                    u.Mana = Math.Min(u.MaxMana, u.Mana + u.MaxMana * Balance.LevelUpRestore);
+                    u.Stamina = Math.Min(u.MaxStamina, u.Stamina + u.MaxStamina * Balance.LevelUpRestore);
+                }
+            }
             w.Emit(SimEventType.LevelUp, u.Id, 0, u.Pos, after);
             return after - before;
         }

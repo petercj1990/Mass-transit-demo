@@ -19,9 +19,17 @@ namespace Kinforge.Sim
                 case AbilityId.TauntRoar:
                 {
                     float reach = Titan.TauntRadius(u, def);
-                    w.QueryUnits(u.Pos, reach, hostile, hits);
-                    foreach (var e in hits) Combat.Taunt(w, e, u, def.Duration);
-                    w.Emit(SimEventType.AbilityImpact, u.Id, 0, u.Pos, reach, def.Type, id);
+                    // A Bulwark's roar carries further for small enemies and holds them longer.
+                    bool bulwark = u.Spec == PathId.Bulwark;
+                    float smallReach = bulwark ? reach + Balance.BulwarkTauntReach : reach;
+                    w.QueryUnits(u.Pos, smallReach, hostile, hits);
+                    foreach (var e in hits)
+                    {
+                        bool small = Combat.IsSmall(e);
+                        if (!small && Vec2.Distance(e.Pos, u.Pos) > reach + e.Radius) continue;
+                        Combat.Taunt(w, e, u, bulwark && small ? def.Duration * (1f + Balance.BulwarkTauntHold) : def.Duration);
+                    }
+                    w.Emit(SimEventType.AbilityImpact, u.Id, 0, u.Pos, smallReach, def.Type, id);
                     break;
                 }
                 case AbilityId.ShieldBash:

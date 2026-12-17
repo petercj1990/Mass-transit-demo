@@ -164,6 +164,7 @@ namespace Kinforge.Sim.Tests
         public void A_wiped_kin_band_comes_home_and_regrows_even_with_an_empty_stockpile()
         {
             var w = Scenarios.Blank(1);
+            w.WipeEndsRun = false; // the old rule: the Cradle brings a wiped band back
             var sq = Scenarios.AddSquad(w, new Vec2(60f, 60f), 1, CommandType.DefensiveFormation);
             foreach (var m in sq.Members.ToList()) Combat.Deal(w, null, m, 99999f, DamageType.Thermal, HitFlags.Environment);
             Assert.True(sq.Wiped);

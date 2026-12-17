@@ -42,6 +42,8 @@ namespace Kinforge.Sim
         public int CampaignMinutes = 90;
         /// <summary>Lowest field level before the bot raids.</summary>
         public int ReadyLevel = 6;
+        /// <summary>Campaign: a wipe ends the run (the game's rule). Off: the old Cradle recovery, for comparison.</summary>
+        public bool WipeEndsRun = true;
 
         public LabSetup Clone()
         {
@@ -72,7 +74,8 @@ namespace Kinforge.Sim
                     return $"Camp fight vs {BalanceLab.CampNames[Camp]} (tier {CampTier}), {Runs} seeds: level {Level}, gear tier {Gear}, Doctrine {Doctrine}, " +
                            $"{Stance}, Titan {(Titan ? "on" : "off")}; {Build}";
                 default:
-                    return $"Whole campaign, {Runs} worlds, up to {CampaignMinutes} min: raids at level {ReadyLevel}, Titan {(Titan ? "on" : "off")}; {Build}";
+                    return $"Whole campaign, {Runs} worlds, up to {CampaignMinutes} min: raids at level {ReadyLevel}, Titan {(Titan ? "on" : "off")}" +
+                           $"{(WipeEndsRun ? "" : ", wipes recover at the Cradle")}; {Build}";
             }
         }
     }
@@ -95,7 +98,8 @@ namespace Kinforge.Sim
         public int EndPhase;
 
         // Campaign
-        public int Raids, Fights, Wipes, TripsHome, Looted, Scrapped, Absorbed;
+        public int Raids, Fights, Wipes, TripsHome, Retreats, Looted, Scrapped, Absorbed;
+        public bool Defeat;
         public float Level6At = -1f, TitanAt = -1f, PathsAt = -1f, FirstRaidAt = -1f;
         public string Error;
     }
@@ -378,6 +382,7 @@ namespace Kinforge.Sim
         private static LabRun CampaignRun(LabSetup s, int seed, Func<bool> stop)
         {
             var bot = new CampaignBot(seed, s.Titan, s.Paths) { ReadyLevel = s.ReadyLevel };
+            bot.W.WipeEndsRun = s.WipeEndsRun;
             bot.Run(s.CampaignMinutes, stop);
             var w = bot.W;
             var r = new LabRun
@@ -389,6 +394,8 @@ namespace Kinforge.Sim
                 Fights = w.Reports.Count,
                 Wipes = w.Reports.Count(x => x.Result == "Squad wiped"),
                 TripsHome = bot.TripsHome,
+                Retreats = bot.Retreats,
+                Defeat = w.Defeat,
                 Looted = bot.Looted,
                 Scrapped = bot.Scrapped,
                 Absorbed = bot.Absorbed,
@@ -426,11 +433,13 @@ namespace Kinforge.Sim
                 M("All paths at rank II at", r => r.MeanKnown(x => x.PathsAt), Clock, 0);
                 M("First raid at", r => r.MeanKnown(x => x.FirstRaidAt), Clock, 0);
                 M("Fights", r => r.Mean(x => x.Fights), Num, 0);
+                M("Runs lost to a wipe", r => r.Runs.Count == 0 ? -1f : r.Runs.Count(x => x.Defeat) / (float)r.Runs.Count, Pct, -1);
                 M("Wipes", r => r.Mean(x => x.Wipes), Num, -1);
+                M("Retreats", r => r.Mean(x => x.Retreats), Num, 0);
                 M("Trips home for wounds", r => r.Mean(x => x.TripsHome), Num, 0);
-                M("Bodies looted", r => r.Mean(x => x.Looted), Num, 0);
-                M("Bodies scrapped", r => r.Mean(x => x.Scrapped), Num, 0);
-                M("Bodies absorbed", r => r.Mean(x => x.Absorbed), Num, 0);
+                M("Mobs looted", r => r.Mean(x => x.Looted), Num, 0);
+                M("Mobs scrapped", r => r.Mean(x => x.Scrapped), Num, 0);
+                M("Mobs absorbed", r => r.Mean(x => x.Absorbed), Num, 0);
                 return list;
             }
 

@@ -47,7 +47,7 @@ namespace Kinforge.Game
 
         private World Wd => _g.World;
 
-        public bool BlocksWorld => Wd != null && Wd.Victory && !_victoryDismissed;
+        public bool BlocksWorld => Wd != null && (Wd.Defeat || (Wd.Victory && !_victoryDismissed));
 
         public void OnNewWorld()
         {
@@ -233,7 +233,8 @@ namespace Kinforge.Game
             if (_showLog) DrawLog(w);
             if (_showMap) DrawWorldMap(w);
             if (_showHelp) DrawHelp();
-            if (w.Victory && !_victoryDismissed) DrawVictory(w);
+            if (w.Defeat) DrawDefeat(w);
+            else if (w.Victory && !_victoryDismissed) DrawVictory(w);
             DrawTooltip(w);
             DrawPanelTip();
         }

@@ -122,7 +122,7 @@ namespace Kinforge.Sim
             float frac = max > 0f ? u.Hp / max : 0f;
             bool alive = u.Hp > 0f;
             u.TitanT = t;
-            u.Radius = t > 0f ? u.Def.Radius * (1f + (Balance.TitanScale - 1f) * t) : u.Def.Radius;
+            u.Radius = t > 0f ? u.BodyRadius * (1f + (Balance.TitanScale - 1f) * t) : u.BodyRadius;
             if (alive) u.Hp = Math.Max(1f, Math.Min(1f, frac) * u.MaxHp);
         }
 
@@ -281,7 +281,7 @@ namespace Kinforge.Sim
         {
             foreach (var u in w.Units)
             {
-                if (u.TitanT <= 0f && u.Radius != u.Def.Radius) return $"{u}: radius {u.Radius} without Titan Form";
+                if (u.TitanT <= 0f && u.Radius != u.BodyRadius) return $"{u}: radius {u.Radius} without Titan Form";
                 if (u.TitanT < 0f || u.TitanT > 1f) return $"{u}: TitanT {u.TitanT} out of range";
                 if (u.Life != LifeState.Active && (u.TitanTime != 0f || u.TitanT != 0f)) return $"{u}: {u.Life} but still a Titan";
                 if (u.Garrisoned && (u.TitanTime != 0f || u.TitanT != 0f)) return $"{u}: garrisoned as a Titan";

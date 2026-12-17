@@ -196,21 +196,24 @@ static class Replay
             foreach (var l in rep.Lines.Where(l => l.Kind != 0)) rec.Say("report", $"{l.Who} {l.Text}");
         }
 
-        // The spoils: what each body offered, and what a careful commander took (the campaign bot's policy).
+        // The spoils: what the mob offered, and what a careful commander took (the campaign bot's policy).
         var spoils = new List<object>();
         foreach (var r in Spoils.Near(w, sq).ToList())
         {
-            var wearer = r.Item != null ? sq.Members.Where(m => r.Item.Fits(m)).OrderByDescending(m => Items.Gain(m, r.Item)).FirstOrDefault() : null;
+            var upgrade = r.Items.Select(it => (it, who: sq.Members.Where(m => it.Fits(m)).OrderByDescending(m => Items.Gain(m, it)).FirstOrDefault()))
+                .FirstOrDefault(x => x.who != null && Items.Gain(x.who, x.it) > 2f);
             SpoilsChoice pick;
             string why;
-            if (wearer != null && Items.Gain(wearer, r.Item) > 2f) { pick = SpoilsChoice.Loot; why = $"an upgrade for {wearer.Name}"; }
+            if (upgrade.who != null) { pick = SpoilsChoice.Loot; why = $"{upgrade.it.Name} is an upgrade for {upgrade.who.Name}"; }
             else if (r.Scrap.Any(l => l.Kind == ResourceKind.Hide) && spoils.Count % 2 == 0) { pick = SpoilsChoice.Scrap; why = "hide for the Salvage Bench"; }
             else { pick = SpoilsChoice.Essence; why = "essence to train rank II paths"; }
             spoils.Add(new
             {
                 name = r.Name,
                 tier = r.Tier,
-                item = r.Item == null ? null : new { name = r.Item.Name, tier = r.Item.Tier, fits = r.Item.AnyRole ? "any class" : Items.RoleTag(r.Item), desc = Items.Describe(r.Item) },
+                bodies = r.Bodies,
+                items = r.Items.Select(it => new { name = it.Name, tier = it.Tier, exceptional = it.Exceptional, fits = it.AnyRole ? "any class" : Items.RoleTag(it), desc = Items.Describe(it) }).ToArray(),
+                item = r.Items.Count == 0 ? null : new { name = r.Items[0].Name, tier = r.Items[0].Tier, fits = r.Items[0].AnyRole ? "any class" : Items.RoleTag(r.Items[0]), desc = Items.Describe(r.Items[0]) },
                 scrap = string.Join(", ", r.Scrap.Select(l => $"{l.Amount} {Stockpile.Name(l.Kind).ToLowerInvariant()}")),
                 essence = r.Essence,
                 pick = pick.ToString(),
@@ -219,7 +222,7 @@ static class Replay
             Spoils.Take(w, sq, r, pick);
         }
         var scene = Scene("camp", "Camp fight and spoils",
-            "A level 6 kin-band (Juggernaut, Lifebinder, Reaver, Barrage, Sapper) in ferrite gear raids a tier 3 Rockback wallow, then picks through the bodies.",
+            "A level 6 kin-band (Juggernaut, Lifebinder, Reaver, Barrage, Sapper) in ferrite gear raids a tier 3 Rockback wallow, then makes one choice for the whole mob's spoils.",
             rec, 14f, 22f, 66f, 78f, null, sq);
         scene["spoils"] = spoils;
         scene["after"] = new { pack = sq.Pack.Select(i => i.Name).ToArray(), essence = sq.Essence, carry = Math.Round(sq.CarryLoad) };
@@ -267,7 +270,7 @@ static class Replay
             "A level 7 kin-band in ferrite gear (Juggernaut with Titan Form, Lifebinder, Reaver, Blight, Artificer) takes on Rustmaw's three phases with a commander reading the fight.",
             rec, w.ArenaCenter.X - 26f, w.ArenaCenter.Z - 34f, w.ArenaCenter.X + 26f, w.ArenaCenter.Z + 26f,
             new[] { w.ArenaCenter.X, w.ArenaCenter.Z, w.ArenaRadius }, sq);
-        if (hoard != null) scene["hoard"] = new { item = hoard.Item?.Name, desc = hoard.Item != null ? Items.Describe(hoard.Item) : "", essence = hoard.Essence, scrap = string.Join(", ", hoard.Scrap.Select(l => $"{l.Amount} {Stockpile.Name(l.Kind).ToLowerInvariant()}")) };
+        if (hoard != null) scene["hoard"] = new { item = string.Join(", ", hoard.Items.Select(i => i.Name)), desc = string.Join("; ", hoard.Items.Select(Items.Describe)), essence = hoard.Essence, scrap = string.Join(", ", hoard.Scrap.Select(l => $"{l.Amount} {Stockpile.Name(l.Kind).ToLowerInvariant()}")) };
         Console.WriteLine($"raid seed {seed}: {(w.Victory ? "victory" : "no victory")} at {w.Time:0}s  frames {rec.Frames.Count}");
         return scene;
     }

@@ -18,23 +18,33 @@ namespace Kinforge.Sim
         public bool AnyRole;
         public ToolKind Tool;
         public PathId Path;
+        /// <summary>A rare find from deep in the field: every number on it is stronger.</summary>
+        public bool Exceptional;
+
+        private float Mul => Exceptional ? Balance.ExceptionalMul : 1f;
 
         public bool IsArmor => Slot == GearSlot.Head || Slot == GearSlot.Chest || Slot == GearSlot.Legs;
 
         public bool Fits(Unit u) => u != null && u.IsPlayer && (AnyRole || Role == u.Role);
 
         /// <summary>Max-health bonus (fraction) this piece gives.</summary>
-        public float Health => IsArmor ? Balance.ArmorTierHealth * Share * (Tier - 1) : 0f;
+        public float Health => IsArmor ? Balance.ArmorTierHealth * Share * StatTier : 0f;
 
-        public float Armor => IsArmor ? Balance.ArmorTierArmor * Share * (Tier - 1) : 0f;
+        public float Armor => IsArmor ? Balance.ArmorTierArmor * Share * StatTier : 0f;
 
         /// <summary>Damage bonus (fraction) from a weapon.</summary>
-        public float Power => Slot == GearSlot.Weapon ? Balance.WeaponTierDamage * (Tier - 1) : 0f;
+        public float Power => Slot == GearSlot.Weapon ? Balance.WeaponTierDamage * StatTier : 0f;
 
         /// <summary>Healing bonus (fraction) from a weapon.</summary>
-        public float HealPower => Slot == GearSlot.Weapon ? Balance.MenderTierHeal * (Tier - 1) : 0f;
+        public float HealPower => Slot == GearSlot.Weapon ? Balance.MenderTierHeal * StatTier : 0f;
 
-        public float Affix => Path != PathId.None ? Balance.AffixPower[Math.Min(Tier, 3)] : 0f;
+        /// <summary>Tool strength bonus (fraction) over a scrap tool.</summary>
+        public float ToolBonus => Slot == GearSlot.Tool ? Balance.ToolPowerPerTier * StatTier : 0f;
+
+        public float Affix => Path != PathId.None ? Balance.AffixPower[Math.Min(Tier, 3)] * Mul : 0f;
+
+        /// <summary>Tiers above scrap that the stats count, an exceptional piece counting as half a tier or more higher.</summary>
+        private float StatTier => Exceptional ? Math.Max(0.5f, (Tier - 1) * Mul) : Tier - 1;
 
         private float Share => Slot == GearSlot.Head ? Balance.HeadShare : Slot == GearSlot.Chest ? Balance.ChestShare : Balance.LegsShare;
 
@@ -99,14 +109,22 @@ namespace Kinforge.Sim
                 it.AnyRole = true;
                 it.Path = PathId.None;
                 if (it.Tool == ToolKind.None) it.Tool = ToolKind.Hammer;
-                it.Name = $"{Material(it.Tier)} {ClassDefs.ToolName(it.Tool)}";
             }
+            Rename(it);
+            return it;
+        }
+
+        /// <summary>Names a piece from its tier, path and rarity (call again after changing any of them).</summary>
+        public static void Rename(Item it)
+        {
+            string name;
+            if (it.Slot == GearSlot.Tool) name = $"{Material(it.Tier)} {ClassDefs.ToolName(it.Tool)}";
             else
             {
                 string prefix = PathPrefix(it.Path);
-                it.Name = prefix != null ? $"{prefix} {BaseName(role, slot)}" : $"{Material(it.Tier)} {BaseName(role, slot)}";
+                name = prefix != null ? $"{prefix} {BaseName(it.Role, it.Slot)}" : $"{Material(it.Tier)} {BaseName(it.Role, it.Slot)}";
             }
-            return it;
+            it.Name = it.Exceptional ? "Masterwork " + name : name;
         }
 
         /// <summary>The gear a fresh Vhorn walks out with: scrap everything, and the engineers' tools.</summary>
@@ -141,10 +159,10 @@ namespace Kinforge.Sim
         }
 
         /// <summary>Rolls what a fallen enemy dropped (null for nothing). Tougher camps drop better tiers.</summary>
-        public static Item RollDrop(World w, UnitKind kind, int groupTier)
+        public static Item RollDrop(World w, UnitKind kind, int groupTier, bool force = false)
         {
             var rng = w.Rng;
-            if (rng.Float() >= DropChance(kind, groupTier)) return null;
+            if (!force && rng.Float() >= DropChance(kind, groupTier)) return null;
             int tier;
             if (kind == UnitKind.Rustmaw || groupTier >= 4) tier = 3;
             else
@@ -206,7 +224,7 @@ namespace Kinforge.Sim
             if (it.Slot == GearSlot.Tool)
             {
                 sb.Append(ClassDefs.ToolBlurb(it.Tool));
-                if (it.Tier > 1) sb.Append($", +{Balance.ToolPowerPerTier * (it.Tier - 1):P0} power");
+                if (it.ToolBonus > 0f) sb.Append($", +{it.ToolBonus:P0} power");
             }
             if (it.Path != PathId.None)
             {

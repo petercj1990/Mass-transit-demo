@@ -24,6 +24,7 @@ static class Tune
     commander=1            raid: phase-aware commander (0 holds Defensive Formation)
     camp=4 tier=1 stance=DefensiveFormation    camp: 0-5 (see 'tune knobs'), camp tier 1-4
     minutes=90 ready=6     campaign: time limit, raid level
+    wipeloss=1             campaign: a wipe ends the run (0 = recover at the Cradle)
 
   Output:
     ab=0                   skip the run with defaults (just show the tuned numbers)
@@ -69,6 +70,7 @@ static class Tune
                     case "stance": s.Stance = Enum.Parse<CommandType>(v, true); continue;
                     case "minutes": s.CampaignMinutes = I(); continue;
                     case "ready": s.ReadyLevel = I(); continue;
+                    case "wipeloss": s.WipeEndsRun = B(); continue;
                     case "paths": s.Paths = v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => Enum.Parse<PathId>(x.Trim(), true)).ToArray(); continue;
                     case "ab": ab = B(); continue;
                     case "serial": parallel = !B(); continue;

@@ -25,7 +25,7 @@ namespace Kinforge.Game
 
         private static string TaskText(World w, Squad sq)
         {
-            if (sq.Wiped) return "<color=#ff6050>WIPED: recover the kin-cores</color>";
+            if (sq.Wiped) return w.Defeat ? "<color=#ff6050>WIPED: the run is lost</color>" : "<color=#ff6050>WIPED: recover the kin-cores</color>";
             if (sq.Garrisoned) return "Garrisoned at base";
             if (sq.InCombat) return "<color=#ff9a6a>In combat</color>";
             switch (sq.Task)
@@ -195,7 +195,7 @@ namespace Kinforge.Game
                 GUI.Label(new Rect(small.x + 8, small.y + 3, 300, 20), "<b>Objectives</b>  <size=10>(click to show)</size>", _small);
                 return;
             }
-            var r = Panel(new Rect(x, y, 328, 128));
+            var r = Panel(new Rect(x, y, 328, w.Base != null && w.Base.TeamRevives > 0 ? 145 : 128));
             if (GUI.Button(new Rect(r.x, r.y, r.width, 20), GUIContent.none, _hidden)) _showObjectives = false;
             GUI.Label(new Rect(r.x + 8, r.y + 3, 300, 18), "<b>Objective: clear the Craters</b>  <size=10>(click to hide)</size>", _small);
             var b = w.Base;
@@ -214,6 +214,7 @@ namespace Kinforge.Game
                 (b != null && b.SigilCrafted, "Craft the Breach Sigil to open Breach Hold"),
                 (w.Victory, "Defeat Rustmaw (3 phases)"),
             };
+            if (b != null && b.TeamRevives > 0) steps.Add((false, $"<color=#f0c860>Team revive ready ({b.TeamRevives}): a wipe brings everyone home</color>"));
             float sy = r.y + 22;
             foreach (var s in steps)
             {
@@ -533,10 +534,13 @@ namespace Kinforge.Game
                 "<b>Move</b>  WASD / left stick walks the kin-band. Right-click to march, attack, gather or go home. <b>Camera</b>  drag or right stick; wheel or triggers zoom; Space swings behind. M map.\n" +
                 "<b>Strategies</b>  1 Charge, 2 Defend, 3 Hold, 4 Kite, 5 Focus, 6 Spread, 7 Stack, 8 Fall Back, 9 Rest, 0 Fortify (gamepad: bumpers).  " +
                 "<b>Other</b>  H home, J garrison, K stop, I gear, F2 base, F3 reports, Tab inspect.\n\n" +
-                "<b>Spoils</b>  After a fight, every body is a choice: <b>loot</b> its gear (into the pack), <b>scrap</b> it for materials, or take its <b>essence</b> " +
-                "(training currency; restores some mana and stamina). Deeper camps drop better gear and more essence, and hit harder. The pack and essence are lost if the kin-band is wiped before it gets home.\n\n" +
+                "<b>Spoils</b>  What a mob carries stays hidden until its last member falls. Then the whole mob is one choice: <b>loot</b> all its gear (into the pack), " +
+                "<b>scrap</b> it for materials, or take its <b>essence</b> (training currency; restores some mana and stamina). Deeper camps drop better gear and more essence, and hit harder. " +
+                "The longer you stay out, the better the spoils tend to be.\n\n" +
+                "<b>A wipe ends the run.</b> If the whole kin-band falls, the run is lost, unless you hold a <b>team revive</b> (one for each boss beaten), " +
+                "which carries everyone home to the Kin Cradle; the pack and its essence are still lost. Falling back (8) before it comes to that keeps the run alive.\n\n" +
                 "<b>Levels and paths</b>  Kills level the Vhorn up in the field. New abilities are <b>trained at the War Hall</b> with essence while garrisoned. " +
-                "At level 3 each class picks one of two paths: Shieldbearer Bulwark (shields) or Juggernaut (mitigation, Titan Form); Mender Lifebinder (big heals) or Warden (wards, heals over time); " +
+                "At level 3 each class picks one of two paths: Shieldbearer Bulwark (shields, wider taunts and a weak aura against small enemies) or Juggernaut (bigger, heavier, hard to control, braced against heavies, Titan Form); Mender Lifebinder (big heals) or Warden (wards, heals over time); " +
                 "Bruiser Reaver (combo points, burst) or Breaker (stuns, slows); Siegewright Blight (damage over time) or Barrage (area); Warwright Sapper (traps, earthworks) or Artificer (constructs). " +
                 "Paths that feed each other form <b>bonds</b> for the whole band.\n\n" +
                 "<b>Gear</b>  Head, chest, legs, weapon and a tool. Any class can carry a tool: a hammer builds turrets, a shovel raises ramparts, a field kit gets downed kin up. " +
@@ -553,9 +557,28 @@ namespace Kinforge.Game
             }
         }
 
-        private void DrawVictory(World w)
+        private void DrawDefeat(World w)
         {
             var r = Panel(new Rect(W / 2 - 260, H / 2 - 150, 520, 260));
+            GUI.Label(new Rect(r.x, r.y + 18, r.width, 40), "THE KIN-BAND HAS FALLEN", _big);
+            int kills = 0, level = 0;
+            foreach (var sq in w.Squads)
+                foreach (var m in sq.Members)
+                {
+                    kills += m.Kills;
+                    level = Mathf.Max(level, m.Level);
+                }
+            string body = $"The run ends at {Clock(w.DefeatAt)}, with the kin-band at level {level} after {kills} kills and {w.Reports.Count} battles.\n\n" +
+                          "A wipe ends the run. Fall back (8) when a fight turns, and keep the Mender out of reach. " +
+                          (w.Victory ? "Rustmaw is still dead: that victory stands." : "Beating a boss earns a team revive that would have saved this one.");
+            GUI.Label(new Rect(r.x + 20, r.y + 64, r.width - 40, 130), body, _center);
+            if (GUI.Button(new Rect(r.x + 60, r.yMax - 46, 180, 30), "Retry this world", _button)) _g.StartWorld(_g.Seed);
+            if (GUI.Button(new Rect(r.xMax - 240, r.yMax - 46, 180, 30), "New random world", _buttonOn)) _g.StartWorld(Random.Range(1, 99999));
+        }
+
+        private void DrawVictory(World w)
+        {
+            var r = Panel(new Rect(W / 2 - 260, H / 2 - 160, 520, 290));
             GUI.Label(new Rect(r.x, r.y + 18, r.width, 40), "RUSTMAW IS DEAD", _big);
             int kills = 0;
             foreach (var sq in w.Squads)
@@ -565,6 +588,8 @@ namespace Kinforge.Game
                           "Its relic would unlock the Forge, Core Lathe and War Shrine and the road to the Fissures: that is the next milestone. " +
                           "Thanks for playtesting this slice!";
             GUI.Label(new Rect(r.x + 20, r.y + 64, r.width - 40, 130), body, _center);
+            if (w.Base != null && w.Base.TeamRevives > 0)
+                GUI.Label(new Rect(r.x + 20, r.yMax - 76, r.width - 40, 22), "<color=#f0c860>Rustmaw's ember: one team revive banked. Keep playing and a wipe brings everyone home once.</color>", _wrapSmall);
             if (GUI.Button(new Rect(r.x + 60, r.yMax - 46, 180, 30), "Keep playing", _button)) _victoryDismissed = true;
             if (GUI.Button(new Rect(r.xMax - 240, r.yMax - 46, 180, 30), "New random world", _buttonOn)) _g.StartWorld(Random.Range(1, 99999));
         }

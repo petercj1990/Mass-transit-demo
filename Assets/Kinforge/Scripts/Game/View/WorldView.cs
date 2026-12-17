@@ -538,6 +538,14 @@ namespace Kinforge.Game
                     if (p == Vector3.zero) break;
                     Vfx.Ring(At(e, 0.2f), new Color(0.78f, 0.62f, 1f, 0.9f), 2.2f, 0.8f);
                     hud.Float(p + Vector3.up * 0.5f, "LEVEL " + Mathf.RoundToInt(e.Value), new Color(0.82f, 0.68f, 1f), 1.2f);
+                    hud.Float(p + Vector3.up * 0.05f, "wounds eased, mana and stamina restored", new Color(0.75f, 0.85f, 1f), 0.7f);
+                    break;
+                }
+                case SimEventType.SpoilsRevealed:
+                {
+                    bool special = e.Value > 0.5f;
+                    Vfx.Ring(At(e, 0.1f), special ? new Color(0.95f, 0.55f, 1f, 0.95f) : new Color(1f, 0.82f, 0.45f, 0.7f), special ? 3.2f : 2f, special ? 1.2f : 0.7f);
+                    if (special) hud.Float(At(e, 1.6f), "EXCEPTIONAL", new Color(0.95f, 0.6f, 1f), 1.6f);
                     break;
                 }
                 case SimEventType.SpoilsTaken:
@@ -717,6 +725,13 @@ namespace Kinforge.Game
                     else hud.Float(p + Vector3.up * 0.4f, AbilityDefs.Get(e.Ability).Name + " learned", Palette.KinMark, 1f);
                     break;
                 }
+                case SimEventType.TeamRevive:
+                    Vfx.Ring(At(e, 0.3f), new Color(1f, 0.8f, 0.35f, 1f), 8f, 1.4f);
+                    hud.Float(At(e, 2.5f), "TEAM REVIVE", new Color(1f, 0.82f, 0.4f), 1.6f);
+                    break;
+                case SimEventType.Defeat:
+                    _game.Rig.Shake(0.8f);
+                    break;
                 case SimEventType.Victory:
                     _game.Rig.Shake(1f);
                     Vfx.Ring(At(e, 0.4f), new Color(1f, 0.75f, 0.25f, 1f), 25f, 2f);

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Kinforge.Game
 {
     /// <summary>
-    /// The roguelike HUD: the spoils panel after a fight (loot, scrap or essence per body) and the
+    /// The roguelike HUD: the spoils panel after a fight (loot, scrap or essence per mob) and the
     /// kin-band window with three tabs: Gear (five slots per Vhorn, the pack and the stash), War Hall
     /// (levels, paths, training) and Workshops (Cradle, Smelter, Salvage Bench).
     /// </summary>
@@ -73,7 +73,9 @@ namespace Kinforge.Game
 
         private static string TierHex(int tier) => tier >= 3 ? "ff8a3d" : tier == 2 ? "e0b070" : "b8b8b8";
 
-        private static string ItemName(Item it) => $"<color=#{TierHex(it.Tier)}>{it.Name}</color>";
+        private const string ExceptionalHex = "f08cff";
+
+        private static string ItemName(Item it) => $"<color=#{(it.Exceptional ? ExceptionalHex : TierHex(it.Tier))}>{it.Name}</color>";
 
         private static string ItemLine(Item it)
         {
@@ -85,6 +87,7 @@ namespace Kinforge.Game
         {
             var sb = new StringBuilder();
             sb.Append($"<b>{ItemName(it)}</b>\n{Items.SlotName(it.Slot)} for {(it.AnyRole ? "any class" : Items.RoleTag(it))} ({Items.Material(it.Tier)}, tier {it.Tier})\n{Items.Describe(it)}");
+            if (it.Exceptional) sb.Append($"\n<color=#{ExceptionalHex}>Exceptional: every number on it is {Balance.ExceptionalMul:0.#}x stronger.</color>");
             if (it.Path != PathId.None)
             {
                 var p = ClassDefs.Path(it.Path);
@@ -145,53 +148,77 @@ namespace Kinforge.Game
             Spoils.Near(w, sq, _spoils);
             if (_spoils.Count == 0 || _showHelp) return;
             _spoilsRow = Mathf.Clamp(_spoilsRow, 0, _spoils.Count - 1);
-            const int maxRows = 6;
+            const int maxRows = 4;
             int rows = Mathf.Min(maxRows, _spoils.Count);
-            float width = 640, rowH = 26;
-            float h = 50 + rows * rowH + (_spoils.Count > maxRows ? 16 : 0);
+            float width = 660, lineH = 14;
+            float RowH(Remains s) => 28 + lineH * Mathf.Max(0, s.Items.Count - 1);
+            float listH = 0;
+            for (int i = 0; i < rows; i++) listH += RowH(_spoils[i]);
+            float h = 50 + listH + (_spoils.Count > maxRows ? 16 : 0);
             var r = Panel(new Rect(W / 2 - width / 2, H - 72 - 10 - h, width, h));
             float x = r.x + 10, y = r.y + 6;
-            GUI.Label(new Rect(x, y, 330, 18), $"<b>Spoils</b>  <size=10>{_spoils.Count} bod{(_spoils.Count == 1 ? "y" : "ies")} to pick through. Take one thing from each.</size>", _small);
+            string count = _spoils.Count == 1 ? "a mob defeated" : $"{_spoils.Count} mobs defeated";
+            GUI.Label(new Rect(x, y, 360, 18), $"<b>Spoils</b>  <size=10>{count}. One choice each: all its gear, all its scrap or all its essence.</size>", _small);
             string carried = $"pack {sq.Pack.Count}/{Balance.PackSize}   essence carried {sq.Essence:0}";
-            GUI.Label(new Rect(x + 330, y + 1, 150, 18), $"<size=10>{carried}</size>", _tiny);
-            if (GUI.Button(new Rect(r.xMax - 158, y - 1, 72, 18), "<size=10>all essence</size>", _button))
-                foreach (var s in _spoils) TakeSpoils(s, SpoilsChoice.Essence);
-            if (GUI.Button(new Rect(r.xMax - 82, y - 1, 72, 18), "<size=10>all scrap</size>", _button))
-                foreach (var s in _spoils) TakeSpoils(s, SpoilsChoice.Scrap);
+            GUI.Label(new Rect(x + 360, y + 1, 140, 18), $"<size=10>{carried}</size>", _tiny);
+            if (_spoils.Count > 1)
+            {
+                if (GUI.Button(new Rect(r.xMax - 158, y - 1, 72, 18), "<size=10>all essence</size>", _button))
+                    foreach (var s in _spoils) TakeSpoils(s, SpoilsChoice.Essence);
+                if (GUI.Button(new Rect(r.xMax - 82, y - 1, 72, 18), "<size=10>all scrap</size>", _button))
+                    foreach (var s in _spoils) TakeSpoils(s, SpoilsChoice.Scrap);
+            }
             y += 22;
-            GUI.Label(new Rect(x + 120, y, 250, 16), "<size=10><color=#999999>Loot (gear goes in the pack)</color></size>", _tiny);
-            GUI.Label(new Rect(x + 382, y, 130, 16), "<size=10><color=#999999>Scrap (materials)</color></size>", _tiny);
-            GUI.Label(new Rect(x + 518, y, 110, 16), "<size=10><color=#999999>Essence (training)</color></size>", _tiny);
+            GUI.Label(new Rect(x + 140, y, 250, 16), "<size=10><color=#999999>Loot (all its gear goes in the pack)</color></size>", _tiny);
+            GUI.Label(new Rect(x + 402, y, 130, 16), "<size=10><color=#999999>Scrap (materials)</color></size>", _tiny);
+            GUI.Label(new Rect(x + 538, y, 110, 16), "<size=10><color=#999999>Essence (training)</color></size>", _tiny);
             y += 16;
             bool pad = _g.Commands.UsingPad;
             for (int i = 0; i < rows; i++)
             {
                 var s = _spoils[i];
+                float rowH = RowH(s);
                 var row = new Rect(r.x + 4, y, width - 8, rowH - 2);
                 if (pad && i == _spoilsRow) Swatch(row, new Color(1f, 0.75f, 0.3f, 0.12f));
                 string stars = s.Tier >= 4 ? " <color=#ff8a3d>(boss)</color>" : s.Tier >= 2 ? $" <color=#e0b070>(tier {s.Tier})</color>" : "";
-                GUI.Label(new Rect(x, y + 4, 118, 18), $"{s.Name}{stars}", _tiny);
+                GUI.Label(new Rect(x, y + 2, 138, 18), $"{s.Name}{stars}", _tiny);
+                GUI.Label(new Rect(x, y + 14, 138, 14), $"<size=9><color=#999999>{s.Bodies} bod{(s.Bodies == 1 ? "y" : "ies")}</color></size>", _tiny);
 
-                // Loot
-                var lootR = new Rect(x + 118, y, 258, rowH - 4);
-                if (s.Item != null)
+                // Loot: every piece the mob dropped, together.
+                var lootR = new Rect(x + 138, y, 258, rowH - 4);
+                if (s.Items.Count > 0)
                 {
-                    bool room = sq.Pack.Count < Balance.PackSize;
-                    if (GUI.Button(lootR, $"<size=10>{ItemName(s.Item)}{(s.Item.Path != PathId.None ? " <color=#9fd0ff>(" + ClassDefs.Path(s.Item.Path).Name + ")</color>" : "")}  <color=#888888>{(s.Item.AnyRole ? "any" : Items.RoleTag(s.Item))}</color></size>", room ? _button : _buttonOff) && room)
+                    string block = Spoils.Block(w, sq, s, SpoilsChoice.Loot);
+                    bool room = block == null;
+                    var sb = new StringBuilder("<size=10>");
+                    var tip = new StringBuilder();
+                    for (int k = 0; k < s.Items.Count; k++)
+                    {
+                        var it = s.Items[k];
+                        if (k > 0) { sb.Append('\n'); tip.Append("\n\n"); }
+                        sb.Append(ItemName(it));
+                        if (it.Path != PathId.None) sb.Append(" <color=#9fd0ff>(").Append(ClassDefs.Path(it.Path).Name).Append(")</color>");
+                        sb.Append("  <color=#888888>").Append(it.AnyRole ? "any" : Items.RoleTag(it)).Append("</color>");
+                        tip.Append(ItemTip(w, sq, it));
+                    }
+                    sb.Append("</size>");
+                    if (GUI.Button(lootR, sb.ToString(), room ? _button : _buttonOff) && room)
                         TakeSpoils(s, SpoilsChoice.Loot);
-                    Tip(lootR, ItemTip(w, sq, s.Item) + (room ? "" : "\n<color=#ff8f80>The pack is full: go home or drop something.</color>"));
+                    Tip(lootR, tip + (room ? "" : $"\n<color=#ff8f80>Can't take it: {block}. Go home or drop something.</color>"));
                 }
-                else GUI.Label(new Rect(lootR.x + 6, y + 4, lootR.width, 18), "<size=10><color=#777777>nothing worth carrying</color></size>", _tiny);
+                else GUI.Label(new Rect(lootR.x + 6, y + 4, lootR.width, 18), "<size=10><color=#777777>no gear worth carrying</color></size>", _tiny);
 
                 // Scrap
-                var scrapR = new Rect(x + 380, y, 134, rowH - 4);
+                var scrapR = new Rect(x + 400, y, 134, rowH - 4);
                 if (GUI.Button(scrapR, $"<size=10>{ScrapText(s.Scrap)}</size>", _button)) TakeSpoils(s, SpoilsChoice.Scrap);
-                Tip(scrapR, "Break it down: materials ride in the packs (they slow a loaded kin-band) until you get home.");
+                Tip(scrapR, "Break the whole mob down: materials ride in the packs (they slow a loaded kin-band) until you get home.");
 
                 // Essence
-                var essR = new Rect(x + 518, y, 106, rowH - 4);
-                if (GUI.Button(essR, $"<size=10><color=#c8a8ff>+{s.Essence} essence</color></size>", _button)) TakeSpoils(s, SpoilsChoice.Essence);
-                Tip(essR, $"Absorb it: essence pays for training at the War Hall once you bank it at home, and restores {Balance.EssenceRestore:P0} mana and stamina to everyone now. Lost if the kin-band is wiped before it gets home.");
+                var essR = new Rect(x + 538, y, 106, rowH - 4);
+                string surge = s.Surge ? " <color=#f08cff>!</color>" : "";
+                if (GUI.Button(essR, $"<size=10><color=#c8a8ff>+{s.Essence} essence</color>{surge}</size>", _button)) TakeSpoils(s, SpoilsChoice.Essence);
+                Tip(essR, $"Absorb the whole mob: essence pays for training at the War Hall once you bank it at home, and restores {Balance.EssenceRestore:P0} mana and stamina to everyone now." +
+                          (s.Surge ? "\n<color=#f08cff>A surge: this mob held twice the usual essence.</color>" : ""));
                 y += rowH;
             }
             if (_spoils.Count > maxRows) GUI.Label(new Rect(x, y, 300, 16), $"<size=10>...and {_spoils.Count - maxRows} more nearby</size>", _tiny);

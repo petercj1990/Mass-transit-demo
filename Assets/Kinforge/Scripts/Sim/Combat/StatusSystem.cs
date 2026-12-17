@@ -77,6 +77,12 @@ namespace Kinforge.Sim
 
                 bool inCombat = u.Squad != null && u.Squad.InCombat;
                 bool resting = u.Action == UnitAction.Resting;
+                if (inCombat && u.Spec == PathId.Bulwark && Balance.BulwarkAuraDps > 0f && (u.AuraTimer += dt) >= 0.5f)
+                {
+                    u.AuraTimer -= 0.5f;
+                    Combat.BulwarkAura(w, u, 0.5f);
+                    if (u.Life != LifeState.Active) continue;
+                }
                 if (resting) Regen(u, dt, Balance.ManaRegenResting, Balance.StaminaRegenResting, true);
                 else if (inCombat) Regen(u, dt, Balance.ManaRegenCombat, Balance.StaminaRegenCombat, w.Time - u.LastExertTime > Balance.StaminaRegenDelay);
                 else Regen(u, dt, Balance.ManaRegenOutOfCombat, Balance.StaminaRegenOutOfCombat, true);

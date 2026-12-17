@@ -724,6 +724,11 @@ namespace Kinforge.Sim
             _state = State.Dead;
             w.Victory = true;
             w.VictoryAt = w.Time;
+            if (w.Base != null)
+            {
+                w.Base.TeamRevives++; // a boss beaten: the next wipe brings everyone home instead of ending the run
+                w.Alert("Rustmaw's ember is yours: one team revive. If the kin-band is ever wiped out, it carries everyone home.", Body.Pos, 3);
+            }
             foreach (var m in Group.Members)
             {
                 if (m != Body && m.Life == LifeState.Active) Combat.EnemyDeath(w, m, null);
